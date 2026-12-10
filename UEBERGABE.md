@@ -8,7 +8,7 @@ Ein 3D-Kartentool für die Berliner Großsiedlung Gropiusstadt. Man erkundet den
 
 - Zeitschnitte 1959, 1969, 1974, 1979 und heute mit georeferenzierten Luftbildern
 - Gebäude in 3D (amtliches LoD2), datiert nach Bauzeit, mit Angabe, wie sicher die Datierung ist
-- Aussagen mit Quellen und eine geführte Zeitreise (16 Schritte)
+- Aussagen mit Quellen und eine geführte Zeitreise (18 Schritte)
 - Sonne und Schatten für jeden Tag und jede Uhrzeit, Sonnenstunden am Boden, Tageslauf-Animation
 - Einwohnerdichte 2025 und Bäume aus dem Baumkataster
 - Live-Lage: Wetter, BVG-Fahrzeuge, U-Bahn-Abfahrten, Baustellen, Luftqualität
@@ -212,16 +212,17 @@ Danach die Ausgaben aus `full/out/` nach `app/` kopieren:
 
 1. ~~**Live-Daten automatisch erneuern.**~~ Erledigt, siehe Abschnitt 8. Offen: Das Artifact bleibt eine Momentaufnahme; es wird nicht automatisch neu veröffentlicht.
 2. **Fassaden-Mesh.**
-   - Das Berliner 3D-Downloadportal war zweimal wegen Wartung nicht erreichbar. Wieder prüfen.
+   - Das Berliner 3D-Downloadportal war dreimal wegen Wartung nicht erreichbar, zuletzt am 10. Dezember 2026. Wieder prüfen.
    - Lizenz den Nutzenden zeigen und fragen (Regel 6).
    - Dann mit `mesh_import.py` nach `fassaden.json` umwandeln. Der Haken „Fassaden-Mesh 2025“ erscheint automatisch, sobald die Datei existiert.
-3. **Zeitreise erweitern.** Neue belegte Schritte außerhalb des Kerns:
-   - U7-Eröffnung Britz-Süd–Zwickauer Damm am 2. Januar 1970 (Denkmaldatenbank 09097864, Literaturangabe dort)
-   - Krankenhaus Buckow (09090330, Entwurf 1902, fertig 1910)
-   - Einkaufszentrum Britz (09060059, 1958–59)
-   - Grenzanlage (09040272)
-
-   Erst in `claims.json` als Aussage mit Quelle anlegen, dann in `TOUR` in index.html.
+3. **Zeitreise erweitern.** Am 10. Dezember 2026 umgesetzt, jetzt 18 Schritte:
+   - Neue Aussagen in `claims.json`: `krankenhaus` (dk30), `marktplatz-britz` (dk59, gui) und `u7-zwickauer` (dk64). Sie liegen auf den Gebäuden, denen die Denkmaldatenbank schon in `buildings.geojson` zugeordnet ist (`dr`).
+   - Die Aussage `u7` hat jetzt zusätzlich die Quelle dk64. Das Datum 2. Januar 1970 steht im Titel der dort genannten Senatsschrift. Die Schrift selbst ist nicht eingesehen; das sagt der Hinweis. Das Datum 1972 für Rudow bleibt eine Angabe aus der Sekundärquelle.
+   - In der Tour stehen Krankenhaus und Zwickauer Damm im Abschnitt 1969, weil das Luftbild 1959 den Nordrand nicht abdeckt.
+   - Den Marktplatz Britz-Süd zeigt die Tour nicht, weil er fast ganz außerhalb des modellierten Gebiets liegt. Seine Aussage erscheint als Punkt auf der Karte.
+   - Grenzanlage 09040272 bewusst weggelassen: Das Denkmal betrifft Abschnitte in Treptow-Köpenick. Keine Ecke seines Polygons liegt im Gebiet, nur die äußere Umrandung überschneidet sich. Zur Mauer gibt es weiter `plan-1961-mauer`.
+   - Hinweis: `pipeline/scripts/claims.py` stammt aus der Pilotphase und nutzt alte IDs. Maßgeblich ist `app/claims.json`; diese Datei direkt bearbeiten.
+   - WFS Denkmale braucht `sortBy=gisid`, sonst kommt eine Fehlermeldung.
 4. **Genauigkeit verbessern.**
    - 1969 Südosten: Bilder 36_48/49 mit `refine2.py` gegen 1974 nachführen.
    - 1959: Südbilder mit mehr Passpunkten (`pipeline/state/gcp`) neu versuchen.

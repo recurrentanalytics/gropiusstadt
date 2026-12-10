@@ -81,6 +81,21 @@
    "titel": "Baumbestand Berlin, Straßen- und Anlagenbäume (Geoportal Berlin, DL-DE-Zero 2.0)",
    "url": "https://gdi.berlin.de/services/wfs/baumbestand",
    "art": "Kataster"
+  },
+  "dk64": {
+   "titel": "Denkmaldatenbank Berlin, Obj. 09097864 (U-Bahnhof Zwickauer Damm)",
+   "url": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09097864",
+   "art": "amtliche Datenbank"
+  },
+  "dk30": {
+   "titel": "Denkmaldatenbank Berlin, Obj. 09090330 (Krankenhaus Neukölln)",
+   "url": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09090330",
+   "art": "amtliche Datenbank"
+  },
+  "dk59": {
+   "titel": "Denkmaldatenbank Berlin, Obj. 09060059 (Marktplatz Britz-Süd)",
+   "url": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09060059",
+   "art": "amtliche Datenbank"
   }
  },
  "widersprueche": {
@@ -666,11 +681,12 @@
     ]
    },
    "quellen": [
-    "gui"
+    "gui",
+    "dk64"
    ],
-   "stelle": null,
+   "stelle": "Eröffnungsdatum 2. Januar 1970: Literaturangabe in der Denkmaldatenbank, Obj. 09097864",
    "widerspruch": null,
-   "hinweis": "Daten aus Sekundärquellen, siehe Inventar"
+   "hinweis": "Das Datum 1. Juli 1972 (Rudow) nur aus Sekundärquelle, siehe Inventar."
   },
   {
    "id": "u7-lb",
@@ -878,6 +894,86 @@
    "stelle": null,
    "widerspruch": null,
    "hinweis": null
+  },
+  {
+   "id": "krankenhaus",
+   "text": "Krankenhaus Neukölln, Rudower Straße 56: Entwurf 1902 von Reinhold Kiehl für die Gemeinde Rixdorf, fertiggestellt 1910. Die Anlage ist ein halbes Jahrhundert älter als die Siedlung.",
+   "kategorie": "belegt",
+   "zeit": [
+    1902,
+    1910
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1215,
+     1319,
+     1466
+    ],
+    "ll": [
+     13.460372,
+     52.43725
+    ]
+   },
+   "quellen": [
+    "dk30"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": "Nicht jedes Gebäude auf dem Gelände gehört zum Denkmal. Die Karte zeigt die Formen nach Kataster 2026."
+  },
+  {
+   "id": "marktplatz-britz",
+   "text": "Marktplatz Britz-Süd an der Fritz-Reuter-Allee, 1958–59: Einkaufszentrum mit Kino (Panorama-Lichtspieltheater) und Gaststätte, entworfen im Entwurfsbüro der GEHAG, die 1959 auch Walter Gropius beauftragte.",
+   "kategorie": "belegt",
+   "zeit": [
+    1958,
+    1959
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     328,
+     484,
+     485
+    ],
+    "ll": [
+     13.447014,
+     52.437555
+    ]
+   },
+   "quellen": [
+    "dk59",
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "u7-zwickauer",
+   "text": "U-Bahnhof Zwickauer Damm, gebaut 1967–1969 nach Entwurf von Rainer G. Rümmler für Land Berlin und BVG. Am 2. Januar 1970 geht der Abschnitt von Britz-Süd bis hierher in Betrieb.",
+   "kategorie": "belegt",
+   "zeit": [
+    1967,
+    1970
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     3901
+    ],
+    "ll": [
+     13.483886,
+     52.42324
+    ]
+   },
+   "quellen": [
+    "dk64"
+   ],
+   "stelle": "Datierung, Entwurf, Bauherr: Denkmaldatenbank. Eröffnungsdatum: dort genannte Schrift des Senators für Bau und Wohnungswesen, „Verlängerung der U-Bahnlinie 7 … zur Verkehrseröffnung auf dem Streckenabschnitt von Bahnhof Britz-Süd bis Zwickauer Damm am 2. Januar 1970“, Berlin 1969",
+   "widerspruch": null,
+   "hinweis": "Datum aus dem Titel der Schrift; die Schrift selbst ist nicht eingesehen."
   }
  ]
 }
