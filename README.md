@@ -2,6 +2,8 @@
 
 3D-Karte der Berliner Großsiedlung Gropiusstadt: Luftbilder 1959–1979, Gebäude nach Bauzeit, Aussagen mit Quellen, Sonne und Schatten, Einwohnerdichte, Live-Lage.
 
+Zeitleiste mit fünf Zeitschnitten, Vergleich zweier Jahre mit einem Teiler quer durch die 3D-Szene, Adresssuche, Steckbrief je Gebäude mit Luftbild-Ausschnitten aus allen Jahren, geführte Zeitreise, teilbare Links.
+
 Online: https://recurrentanalytics.github.io/gropiusstadt/ (Live-Lage wird laufend nachgeladen)
 
 Lokal: `cd app && python3 -m http.server 8766`, dann http://localhost:8766

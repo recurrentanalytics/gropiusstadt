@@ -13,10 +13,12 @@ Ein 3D-Kartentool für die Berliner Großsiedlung Gropiusstadt. Man erkundet den
 - Einwohnerdichte 2025 und Bäume aus dem Baumkataster
 - Live-Lage: Wetter, BVG-Fahrzeuge, U-Bahn-Abfahrten, Baustellen, Luftqualität
 
-Veröffentlicht als Claude-Artifact (privat, nur für die Besitzerin oder den Besitzer):
+Öffentlich auf GitHub Pages: https://recurrentanalytics.github.io/gropiusstadt/ (Stand von `main`, siehe Abschnitt 8).
+
+Außerdem als Claude-Artifact (privat, nur für die Besitzerin oder den Besitzer):
 https://claude.ai/artifact/CQfxJqyNx6g2YChDTKCLFy
 Slug `5c62a351-c98e-4b16-8db4-9dc41bbe2628`, letzte Version `1796898935-5860`.
-Den Inhalt dieser Version gibt `app/` genau wieder.
+Das Artifact zeigt den Stand vor dem 10. Dezember 2026 (alte Oberfläche mit Randspalte, Zeitreise mit 16 Schritten). `app/` ist seitdem weiter: neue Oberfläche, siehe Abschnitt 9. Der alte Stand steckt im ersten Commit `afb2d37`.
 
 ## 2. Regeln, die immer gelten
 
@@ -47,9 +49,9 @@ Diese Vorgaben stammen von den Nutzenden und sind nicht verhandelbar:
 ## 3. Aufbau des Repos
 
 ```
-app/                 Die fertige Web-App, so wie sie im Artifact liegt
-  index.html         UI, MapLibre-Karte, Zeitreise, Live-Panel (alles inline)
-  twin.js            three.js-Renderer als MapLibre-Custom-Layer (Gebäude, Bäume, Sonne, Schatten, Fahrzeuge, Regen)
+app/                 Die fertige Web-App, so wie sie auf GitHub Pages liegt
+  index.html         UI, MapLibre-Karte, Zeitleiste, Suche, Steckbrief, Vergleich, Zeitreise, Live (alles inline)
+  twin.js            three.js-Renderer als MapLibre-Custom-Layer (Gebäude, Bäume, Sonne, Schatten, Vergleich, Fahrzeuge, Regen)
   maplibre-gl.*      MapLibre GL 4.7.1, lokal (die Artifact-CSP verbietet CDNs)
   three.min.js       three.js r158 (UMD)
   buildings.geojson  4786 Gebäudegruppen mit Datierung
@@ -58,7 +60,7 @@ app/                 Die fertige Web-App, so wie sie im Artifact liegt
   trees.json         9430 Bäume
   ew2025.geojson     257 Blöcke mit Einwohnerdichte
   claims.json        Aussagen und Quellen
-  frame.json         Bildecken: corners (ganzes Gebiet), dsm und pilot (Kernausschnitt)
+  frame.json         Bildecken: corners (ganzes Gebiet), dsm und pilot (Kernausschnitt); dazu origin und ext für den Renderer
   lb_<jahr>.jpg      Luftbild-Mosaike, 2960×2240 px, 1 m
   hoehe_1969.png     Höhenkarte 1969, nur Kernausschnitt
   live.json          Momentaufnahme der Live-Daten
@@ -89,15 +91,22 @@ Dann http://localhost:8766 öffnen. `file://` funktioniert nicht, weil die Seite
 
 ### Renderer (`twin.js`)
 
-- **API:** `Twin.create(map, {origin, B, lod2:{pos: Float32Array, list}, trees, ext:[2960,2240]})`.
+- **API:** `Twin.create(map, {origin, B, ext:[2960,2240]})`. Zeigt sofort Blöcke aus den Grundrissen. Danach `addLod2({pos: Float32Array, list})` für die Dachformen und `addTrees(trees)`.
 - **Rückgabe:**
+  - Nachladen: `addLod2`, `addTrees`, `hasLod2`
+  - Vergleich: `setCompare({year, url, corners} | null)`, `setSplit(xInCssPixeln)`
+  - Dunst und Helligkeit: `setFog(farbe, stärke)`, `setGroundBright(b)`
   - Jahr, Sonne und Schatten: `setYear`, `setSun(day, hour, shadows)`, `sunHours`
   - Darstellung und Auswahl: `setOpacity`, `setVisible`, `pick`
   - Fassaden: `setFacades`, `setFacadeOn`, `hasFacades`
   - Live: `setVehicles(list, animate)`, `setWeather({cloud 0..1, rain mm/h, wind km/h, windDir °})`, `setLive(on)`
   - Hilfen: `toL`, `stats`, `sunInfo`
 - **Picking:** per GPU, die ID steckt im RG-Kanal. LoD2-IDs sind um **32768** versetzt (vorher 4096; bei über 8000 Gebäuden gab es Kollisionen).
-- **Schatten:** Shadow-Map bis 8192 (4096 auf Mobilgeräten). Die Schatten-Kamera deckt ±(EW/2+250, EH/2+250) ab.
+- **Schatten:** Shadow-Map bis 8192 (4096 auf Mobilgeräten). Die Schatten-Kamera deckt ±(EW/2+250, EH/2+250) ab. Die Karte hängt nicht von der Kamera ab und wird nur neu gerechnet, wenn sich Sonne oder Szene ändern (`shadowMap.autoUpdate=false`, Merker `shDirty`). Wer etwas einbaut, das Schatten wirft und sich ändert, muss `dirty()` aufrufen.
+- **Zustand je Gebäude:** steckt in Datentexturen mit zwei „Seiten“: Seite 0 für das gewählte Jahr, Seite 1 für das Vergleichsjahr. `useSide(k)` schaltet die Uniforms um.
+- **Vergleich:** Die Szene wird zweimal mit Scissor gezeichnet, links Seite 0, rechts Seite 1 samt eigenem Baumsatz und einer Bodenfläche mit dem Luftbild des Vergleichsjahrs. Das kostet zwei Schattenkarten je Bild, nur solange der Vergleich an ist.
+- **Dunst:** Im Fragment-Shader, Stärke nach `1/gl_FragCoord.w` geteilt durch den Abstand zur Bildmitte (`camD`). Reine Darstellungshilfe, steht so unter „Was die Karte nicht zeigt“.
+- **Kantenglättung:** kommt von MapLibre (`antialias:true` beim Anlegen der Karte). Der Parameter von three.js wirkt nicht, weil der Kontext geteilt wird.
 - **Sonnenstunden:**
   - Lichter und Schattenwerfer brauchen `layers.enable(1)`.
   - Während der Akkumulation steht `colorWrite=false`.
@@ -206,13 +215,14 @@ Danach die Ausgaben aus `full/out/` nach `app/` kopieren:
 
 `pipeline/state/idmap.json` ordnet alte Pilot-IDs den neuen Gruppen-IDs zu. Danach wurden die IDs in claims.json und die Kamera-IDs der Zeitreise umgestellt.
 
-**Tests:** `shot10.js` und `shot11.js` (Playwright, Chromium mit SwiftShader, Server auf Port 8766). Die Seite braucht dort etwa 20–25 s zum Laden.
+**Tests:** `pipeline/scripts/shot12.js` ist der Rauchtest für die Oberfläche ab Dezember 2026 (Playwright, Server auf Port 8766, Aufruf steht im Kopf der Datei). Er prüft Start, Zeitleiste, Suche, Steckbrief, Vergleich, Zeitreise, Live, Sonnenstunden, Link-Zustand und Handy und endet mit Fehlercode, wenn etwas fehlt. Mit Grafikkarte ist die Karte nach unter 1 s bereit; mit SwiftShader (`SWIFT=1`) dauert es deutlich länger. `shot.js` bis `shot11.js` gehören zur alten Oberfläche und laufen nicht mehr.
 
 ## 6. Nächste Schritte (Vorschlag, nach Nutzen sortiert)
 
 1. ~~**Live-Daten automatisch erneuern.**~~ Erledigt, siehe Abschnitt 8. Offen: Das Artifact bleibt eine Momentaufnahme; es wird nicht automatisch neu veröffentlicht.
 2. **Fassaden-Mesh.**
-   - Das Berliner 3D-Downloadportal war dreimal wegen Wartung nicht erreichbar, zuletzt am 10. Dezember 2026. Wieder prüfen.
+   - Das Berliner 3D-Downloadportal war dreimal wegen Wartung nicht erreichbar, zuletzt am 10. Dezember 2026.
+   - In OpenCode auf dem Rechner der Nutzenden läuft seit dem 10. Dezember 2026 eine tägliche Prüfung (9 Uhr, Automation „Berlin 3D-Downloadportal prüfen“). Sie meldet sich, sobald die Wartungsmeldung verschwunden ist, und beendet sich dann. Sie akzeptiert nichts.
    - Lizenz den Nutzenden zeigen und fragen (Regel 6).
    - Dann mit `mesh_import.py` nach `fassaden.json` umwandeln. Der Haken „Fassaden-Mesh 2025“ erscheint automatisch, sobald die Datei existiert.
 3. **Zeitreise erweitern.** Am 10. Dezember 2026 umgesetzt, jetzt 18 Schritte:
@@ -227,25 +237,55 @@ Danach die Ausgaben aus `full/out/` nach `app/` kopieren:
    - 1969 Südosten: Bilder 36_48/49 mit `refine2.py` gegen 1974 nachführen.
    - 1959: Südbilder mit mehr Passpunkten (`pipeline/state/gcp`) neu versuchen.
 5. **Archivanfragen** (TAC-Pläne 1960/61, Bauakten): Entwürfe in `docs/`. Abschicken nur durch die Nutzenden.
-6. **Leistung.**
-   - `lod2geom.json` ist 6,3 MB groß und lädt auf Mobilgeräten langsam.
-   - Möglich: in Kacheln aufteilen oder nach Detailstufe laden.
+6. ~~**Leistung.**~~ Am 10. Dezember 2026 umgesetzt: Die Seite lädt nach Detailstufe. Karte und Luftbild stehen sofort, dann Blöcke aus `buildings.geojson`, dann ersetzen die LoD2-Dachformen die Blöcke, dann kommen Bäume, Einwohnerblöcke und Live-Daten. `lod2geom.json` ist unverändert 6,3 MB groß (über GitHub Pages gzip-komprimiert etwa 1,5 MB), blockiert aber den Start nicht mehr. Offen: Die fünf Luftbilder sind zusammen etwa 8 MB; sie werden nach dem Start nachgeladen.
+7. **Ideen für später**, nicht begonnen:
+   - Gelände (DGM1 Berlin) statt ebener Fläche, dann stimmen auch Schatten an Hängen.
+   - Schriften selbst ausliefern statt über Google Fonts.
+   - `three.min.js` r158 meldet sich als veraltet; ein Umstieg auf ES-Module wäre fällig, sobald das Artifact keine Rolle mehr spielt.
 
 ## 7. Bekannte Eigenheiten
 
 - `fassaden.json` fehlt absichtlich. Der 404-Fehler beim Laden ist erwartet und harmlos.
 - Im Süden ist das Orthofoto 2025 weiß, weil es an der Landesgrenze endet.
-- `liveOn`, `LV` und `vMk` sind in index.html mit `var` deklariert, weil `setYear` beim Start vor ihrer Definition läuft (TDZ-Fehler mit `let`).
+- Der gesamte Zustand von index.html steht oben im Skript (`let tw, map, year, liveOn …`). `setYear` läuft schon vor dem Laden einmal; Variablen, die es liest, müssen deshalb dort oben stehen.
+- Persistenter Kartenrand: `map.setPadding(padO())` hält die Bildmitte in der freien Fläche zwischen den Tafeln. Kameraaufrufe geben deshalb kein eigenes `padding` für die Tafeln mit.
 - Artifact-Hosting liefert keine `.bin`-Dateien aus. Binärdaten deshalb immer als base64 in JSON.
 - Beim Veröffentlichen: `publish_files` mit `base_version` der Live-Version. Nur geänderte Dateien senden; die übrigen bleiben erhalten.
 
 ## 8. GitHub Pages und laufende Live-Daten (seit 10. Dezember 2026)
 
 - Adresse: https://recurrentanalytics.github.io/gropiusstadt/
-- Workflow `.github/workflows/pages.yml`: bei jedem Push auf `main`, alle 30 Minuten (Minute 7 und 37) und von Hand. Er führt `app/live_update.py` aus und veröffentlicht `app/` ohne die `.py`-Dateien. `live.json` wird dabei **nicht** committet; die Datei im Repo ist nur Rückfall für lokale Tests und das Artifact.
+- Workflow `.github/workflows/pages.yml` (Bausteine am 10. Dezember 2026 auf die aktuellen Hauptversionen gehoben): bei jedem Push auf `main`, alle 30 Minuten (Minute 7 und 37) und von Hand. Er führt `app/live_update.py` aus und veröffentlicht `app/` ohne die `.py`-Dateien. `live.json` wird dabei **nicht** committet; die Datei im Repo ist nur Rückfall für lokale Tests und das Artifact.
 - GitHub schaltet geplante Workflows ab, wenn im Repo 60 Tage lang nichts passiert. Dann unter Actions wieder aktivieren.
 - Im Browser (`index.html`, Block „Laufende Verbindung“): Ist die Live-Lage eingeschaltet, fragt die Seite direkt ab. Fahrzeuge alle 30 s (BVG-Radar), U-Bahn-Abfahrten jede Minute, aktuelles Wetter alle 10 Minuten (Bright Sky). Beide erlauben CORS. Bei verborgenem Tab ruht die Abfrage.
 - Scheitert die erste Abfrage ganz (wie im Artifact durch die CSP), bleibt `DIRECT=false` und die Seite zeigt wie bisher die Momentaufnahme.
 - Vorhersage, Warnungen, Regenradar, Luft und Baustellen kommen nur aus `live.json`. Gründe: UBA sendet keinen CORS-Header. Die VIZ-Datei ist 1,8 MB groß und wurde laut `Last-Modified` zuletzt am 2. Juli 2025 geändert; daher die abgelaufenen Enddaten.
 - Fahrzeuge gleiten linear von der zuletzt gezeigten zur neuen gemeldeten Position und hinken so bis zu 30 s nach. Die Seite sagt das. Die Radar-`frames` enthalten nur Haltestellenpaare, keine Zwischenpositionen. Während der Bewegung zeichnet `twin.js` nur etwa 8 Bilder pro Sekunde (`setVehicles(list, animate, ms)`; ab 5 s Dauer linear und gedrosselt).
 - Mitbehoben: `verspaetung` kommt in Sekunden, wurde aber als Minuten angezeigt. `fehler` ist ein Objekt und wurde als Liste behandelt, deshalb erschien „Nicht erreichbar“ nie.
+
+## 9. Neue Oberfläche und Renderer (10. Dezember 2026)
+
+Auftrag der Nutzenden: „die komplette Seite auf ein neues Niveau heben“. Umgesetzt innerhalb der Regeln aus Abschnitt 2: nichts erfunden, keine Fassaden, Farbcodes unverändert, Texte nüchtern.
+
+**Aufbau der Seite**
+- Die Karte füllt das Fenster. Darüber schweben: Kopf mit Suche (links oben), Steckbrief (links), Tafel mit fünf Reitern (rechts: Karte, Sonne, Jetzt, Aussagen, Quellen), Zeitleiste (unten).
+- Handy (bis 760 px): Zeitleiste und Reiter unten, die Tafel fährt als Blatt von unten hoch. Unter 1180 px Breite startet die Tafel eingeklappt.
+- Ladebild mit Fortschritt, danach schwebt die Kamera von oben in die Schrägansicht. Bei „Bewegung reduzieren“ entfällt die Fahrt.
+
+**Neue Funktionen**
+- **Zeitleiste:** Jeder Zeitschnitt zeigt einen gestapelten Balken: Gebäude, die das Modell in diesem Jahr zeigt, nach Sicherheit der Datierung (`countsFor`). Es ist ausdrücklich keine Statistik fertiger Bauten; so steht es unter „Was die Karte nicht zeigt“.
+- **Vergleich:** Knopf „Vergleich“ teilt das Bild mit einem verschiebbaren Teiler. Links das gewählte Jahr, rechts ein zweites (Auswahl am Griff): Luftbild, Gebäude, Bäume und Schatten je Seite. Schließt sich mit Live-Lage und Zeitreise gegenseitig aus.
+- **Suche:** Adressen aus `buildings.geojson` (Feld `adr`, je Hausnummer ein Eintrag) und die Texte der Aussagen. Taste `/` setzt den Fokus.
+- **Steckbrief:** Zu jedem Gebäude fünf Luftbild-Ausschnitte desselben Orts (1959 bis heute) mit dem heutigen Grundriss in der Auswahlfarbe. Ein Klick auf einen Ausschnitt wechselt das Jahr. Einfarbige Ausschnitte tragen „kein Bild“.
+- **Teilbarer Link:** Der Hash hält Jahr (`j`), Kamera (`k`), Gebäude (`g`) oder Aussage (`a`) und Vergleichsjahr (`v`). Beispiel: `#j=1974&k=13.46540,52.42817,15.4,58,-28&g=1636&v=1959`.
+- **Umkreisen:** langsame Drehung um die Bildmitte (Reiter Karte, Ansicht). Stoppt bei jeder Eingabe.
+- **Sonne „Jetzt“:** setzt Datum und Uhrzeit auf den Augenblick.
+- **Tasten:** Pfeile wechseln das Jahr, Leertaste hält die Zeitreise an, Escape beendet Zeitreise, Vergleich oder Steckbrief.
+
+**Darstellung**
+- Kantenglättung, Dunst in der Tiefe, Wände zum Boden hin dunkler (nur Beleuchtung). Alles in `twin.js`, Erklärung in Abschnitt 4.
+- Der Knopf „Zeitreise“ bleibt orange wie vorher, trägt aber dunkle Schrift (Kontrast 7:1 statt 2,9:1).
+
+**Messwerte** (Lighthouse im Desktop-Browser, lokal): Barrierefreiheit 91 vor zwei Korrekturen (Reiter-Rollen, Kontrast des Zeitreise-Knopfs), Best Practices 100, SEO 100.
+
+**Geprüft:** `shot12.js` läuft durch (Laptop 1440×900, Link-Zustand, Handy 390×780), dazu Sichtprüfung der Bildschirmfotos in hellem und dunklem Schema.
