@@ -1,0 +1,31 @@
+{
+ "1974_10_15_359_pan": "keine Verfeinerung",
+ "1974_10_15_360_pan": "keine Verfeinerung",
+ "1974_10_15_361_pan": "keine Verfeinerung",
+ "1974_10_15_362_pan": "keine Verfeinerung",
+ "1974_10_15_363_pan": "keine Verfeinerung",
+ "1974_10_15_364_pan": "keine Verfeinerung",
+ "1974_10_16_503_pan": "keine Verfeinerung",
+ "1974_10_16_504_pan": "keine Verfeinerung",
+ "1974_10_16_505_pan": {
+  "inlier": 95,
+  "korrektur_m": 0.1
+ },
+ "1974_10_16_506_pan": {
+  "inlier": 87,
+  "korrektur_m": 0.4
+ },
+ "1974_10_16_507_pan": {
+  "inlier": 110,
+  "korrektur_m": 1.5
+ },
+ "1974_10_16_508_pan": {
+  "inlier": 90,
+  "korrektur_m": 3.1
+ },
+ "1974_10_16_509_pan": {
+  "inlier": 83,
+  "korrektur_m": 0.8
+ },
+ "1974_10_16_510_pan": "keine Verfeinerung"
+}

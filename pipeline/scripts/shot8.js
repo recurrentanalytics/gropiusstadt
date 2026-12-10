@@ -1,0 +1,11 @@
+const {chromium}=require('playwright');const O='/tmp/claude-0/s/927773031208/scratchpad/';
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const errs=[];const p=await b.newPage({viewport:{width:1400,height:880}});p.on('pageerror',e=>errs.push('PE '+e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,200))});
+await p.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));await p.goto('http://localhost:8766/index.html');await p.waitForTimeout(12000);
+await p.click('#yr2025');await p.waitForTimeout(3000);
+await p.click('#shSum');await p.waitForTimeout(9000);await p.screenshot({path:O+'s1.png'});
+console.log('max',await p.textContent('#shMax'));
+await p.click('#shSum');await p.click('#eOn');await p.$eval('#hour',e=>{e.value=20.75;e.dispatchEvent(new Event('input'))});await p.waitForTimeout(3000);await p.screenshot({path:O+'s2.png'});
+await p.mouse.click(495,370);await p.waitForTimeout(1500);console.log('detail:',(await p.textContent('#detail')).slice(0,500));
+await p.click('#v-auge');await p.waitForTimeout(5000);await p.screenshot({path:O+'s3.png'});
+console.log(errs);await b.close()})();

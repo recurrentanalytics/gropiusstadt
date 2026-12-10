@@ -1,0 +1,883 @@
+{
+ "stand": "2026-12-10",
+ "kategorien": {
+  "belegt": "durch Quelle gedeckt (Fundstelle genannt)",
+  "rekonstruiert": "eigene Auswertung von Quellen, z. B. Luftbild-Sichtprüfung",
+  "Interpretation": "begründete Deutung",
+  "Spekulation": "kontrafaktisch oder offen; nie als Geometrie"
+ },
+ "quellen": {
+  "gui": {
+   "titel": "Guicharrousse, H.: Gropiusstadt, Neukölln: un patronage prestigieux, une réputation sulfureuse. Revue d'Allemagne 49-1 (2017), S. 85–98",
+   "url": "https://journals.openedition.org/allemagne/525",
+   "art": "Sekundärquelle"
+  },
+  "bm": {
+   "titel": "Bandel, H. / Machule, D.: Die Gropiusstadt. Der städtebauliche Planungs- und Entscheidungsvorgang. Berlin 1974",
+   "url": null,
+   "art": "Primär-/Hauptquelle, noch nicht eingesehen"
+  },
+  "dk42": {
+   "titel": "Denkmaldatenbank Berlin, Obj. 09096042 (Gesamtanlage Gropiushaus)",
+   "url": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09096042",
+   "art": "amtliche Datenbank"
+  },
+  "dk41": {
+   "titel": "Denkmaldatenbank Berlin, Obj. 09096041 (Gartenhof)",
+   "url": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09096041",
+   "art": "amtliche Datenbank"
+  },
+  "dk17": {
+   "titel": "Denkmaldatenbank Berlin, Obj. 09050617 (Walter-Gropius-Schule)",
+   "url": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09050617",
+   "art": "amtliche Datenbank"
+  },
+  "dk05": {
+   "titel": "Denkmaldatenbank Berlin, Obj. 09020005 (Ev. Kirche Lipschitzallee)",
+   "url": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09020005",
+   "art": "amtliche Datenbank"
+  },
+  "dk07": {
+   "titel": "Denkmaldatenbank Berlin, Obj. 09020007 (Kath. Kirche Lipschitzallee)",
+   "url": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09020007",
+   "art": "amtliche Datenbank"
+  },
+  "dk31": {
+   "titel": "Denkmaldatenbank Berlin, Obj. 09090331 (Windmühle)",
+   "url": "https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=09090331",
+   "art": "amtliche Datenbank"
+  },
+  "lb": {
+   "titel": "Geoportal Berlin, Historische Luftbilder 1959/1969/1974/1979 (DL-DE-Zero 2.0), eigene Georeferenzierung",
+   "url": "https://gdi.berlin.de/services/wfs/luftbild_1969_04",
+   "art": "Bildquelle, eigene Auswertung"
+  },
+  "alkis": {
+   "titel": "Geoportal Berlin, ALKIS Gebäude (Stand 2026)",
+   "url": "https://gdi.berlin.de/services/wfs/alkis_gebaeude",
+   "art": "amtliche Geodaten"
+  },
+  "goe": {
+   "titel": "Goethe-Institut, Artikel zur Gropiusstadt (siehe Inventar, erste Fassung)",
+   "url": null,
+   "art": "Sekundärquelle, populär"
+  },
+  "st": {
+   "titel": "Eigene Stereo-Auswertung, Luftbildpaare 1969 (954/955), 1974 (507/508), 1979 (188/187) (Geoportal Berlin, DL-DE-Zero 2.0)",
+   "url": "https://gdi.berlin.de/services/wfs/luftbild_1969_10",
+   "art": "eigene Messung"
+  },
+  "ew": {
+   "titel": "Einwohnerdichte 2025 (Umweltatlas), Amt für Statistik Berlin-Brandenburg, DL-DE-Zero 2.0",
+   "url": "https://gdi.berlin.de/services/wfs/ua_einwohnerdichte_2025",
+   "art": "Statistik"
+  },
+  "lod2": {
+   "titel": "3D-Gebäudemodelle LoD2 Berlin (Geoportal Berlin, DL-DE-Zero 2.0)",
+   "url": "https://gdi.berlin.de/data/a_lod2/atom/",
+   "art": "Vermessung"
+  },
+  "baum": {
+   "titel": "Baumbestand Berlin, Straßen- und Anlagenbäume (Geoportal Berlin, DL-DE-Zero 2.0)",
+   "url": "https://gdi.berlin.de/services/wfs/baumbestand",
+   "art": "Kataster"
+  }
+ },
+ "widersprueche": {
+  "wohnungszahl": "Wohnungszahl: 16.000 (Vorgabe 1959) · 17.000 · 18.500 · 19.000, je nach Zeitpunkt und Bezugsgröße.",
+  "geschosse": "Geschosszahl im ersten Entwurf: „max. 5“ (Goethe-Institut) gegenüber „max. 17, meist 4“ (Bandel/Machule via Guicharrousse).",
+  "ideal": "Ideal-Hochhaus: 30 Etagen/89 m oder 31 Etagen/91 m.",
+  "gropiushaus": "Gropiushaus: Datierung 1966–1974 (inkl. Planung) gegenüber Bau 1972–74; die Luftbilder 1969/1974 stützen 1972–74.",
+  "verdichtung": "Ursache der Verdichtung: Mauerbau, frühere Senatsvorgaben oder Fördermittel/Parzellierung – offen."
+ },
+ "aussagen": [
+  {
+   "id": "plan-1955",
+   "text": "GEHAG-Direktor Karl-Heinz Peters wird auf die Felder neben der Siedlung Britz-Süd aufmerksam.",
+   "kategorie": "belegt",
+   "zeit": [
+    1955,
+    1955
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": "nach Sekundärquelle; Primärprüfung offen"
+  },
+  {
+   "id": "plan-1959-auftrag",
+   "text": "März 1959: offizielle Anfrage der GEHAG an Walter Gropius; Wils Ebert wird Kontaktarchitekt in Berlin.",
+   "kategorie": "belegt",
+   "zeit": [
+    1959,
+    1959
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui",
+    "bm"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "plan-1959-vorgabe",
+   "text": "Vorgabe 1959: rund 16.000 Wohnungen für 50.000 Menschen, als reine Wohnstadt.",
+   "kategorie": "belegt",
+   "zeit": [
+    1959,
+    1959
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui",
+    "bm"
+   ],
+   "stelle": null,
+   "widerspruch": "wohnungszahl",
+   "hinweis": null
+  },
+  {
+   "id": "plan-tac1",
+   "text": "Mai 1960, 1. TAC-Plan: 640 Wohngebäude, bis zu 17 Geschosse, überwiegend viergeschossig; Formen Kreis, Rechteck, Zeile; zentraler Grünzug südlich der U-Bahn. Vom Senat abgelehnt.",
+   "kategorie": "belegt",
+   "zeit": [
+    1960,
+    1960
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui",
+    "bm"
+   ],
+   "stelle": "Guicharrousse nach Bandel/Machule",
+   "widerspruch": "geschosse",
+   "hinweis": "Der Plan selbst liegt nicht vor; deshalb zeigt die Karte keine Geister-Ebene."
+  },
+  {
+   "id": "plan-tac2",
+   "text": "April 1961, 2. TAC-Plan: zwei Tangentialstraßen, Grünzug nördlich der U-Bahn, dichter, nur noch drei Rundbauten.",
+   "kategorie": "belegt",
+   "zeit": [
+    1961,
+    1961
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui",
+    "bm"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "plan-rund13",
+   "text": "Der Entwurf sah 13 kreisförmige Gebäude als Zentren von „Nachbarschaften“ vor, als Hommage an die Hufeisensiedlung; gebaut wurde ein einziger hoher Rundbau.",
+   "kategorie": "belegt",
+   "zeit": [
+    1960,
+    1974
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1636,
+     1637
+    ],
+    "ll": [
+     13.468045,
+     52.426514
+    ]
+   },
+   "quellen": [
+    "dk42"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "plan-1961-mauer",
+   "text": "13. August 1961: Mauerbau. Danach überarbeitet Ebert den Plan nach Verdichtungswünschen des Senats (ca. September 1961).",
+   "kategorie": "belegt",
+   "zeit": [
+    1961,
+    1961
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "deutung-verdichtung",
+   "text": "Ob der Mauerbau die Verdichtung verursacht hat, ist umstritten: Die Kritik des Senats am 1. Plan stammt schon von 1960; Fördermittel und Parzellierung spielten mit.",
+   "kategorie": "Interpretation",
+   "zeit": [
+    1960,
+    1962
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": "verdichtung",
+   "hinweis": null
+  },
+  {
+   "id": "plan-1962-parz",
+   "text": "März 1962: Der Senat beteiligt sechs weitere Wohnungsbaugesellschaften (u. a. DEGEWO), eine private Investmentgesellschaft und sieben private Bauherren; 14 Berliner Architekten werden eingeladen, Gropius wird Gutachter.",
+   "kategorie": "belegt",
+   "zeit": [
+    1962,
+    1962
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "zitat-peters",
+   "text": "„Die neue Siedlung soll das Musterbeispiel einer Schlafstadt werden. Ein ganz ruhiges Wohngebiet, in dem kein Platz ist für Gewerbetreibende irgendwelcher Art.“ – Karl-Heinz Peters, Tagesspiegel 16.01.1962",
+   "kategorie": "belegt",
+   "zeit": [
+    1962,
+    1962
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui",
+    "bm"
+   ],
+   "stelle": "Bandel/Machule S. 109, zit. nach Guicharrousse",
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "grundstein",
+   "text": "7. November 1962: Grundsteinlegung mit Walter Gropius und Willy Brandt.",
+   "kategorie": "belegt",
+   "zeit": [
+    1962,
+    1962
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": "Ort der Grundsteinlegung nicht im Pilotausschnitt verortet"
+  },
+  {
+   "id": "zitat-gropius-1966",
+   "text": "Gropius 1966 über das Projekt: „mit den vielen am Brei beteiligten Köchen“ und „das enttäuschendste [Unternehmen], mit dem ich je zu tun hatte“.",
+   "kategorie": "belegt",
+   "zeit": [
+    1966,
+    1966
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui",
+    "bm"
+   ],
+   "stelle": "Briefe, zit. nach Bandel/Machule",
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "deutung-paradox",
+   "text": "Paradox: Gropius wehrte sich gegen die Erhöhung, hatte aber selbst früher Hochhäuser theoretisch befürwortet. Die Karte stellt beide Seiten nebeneinander, ohne sie aufzulösen.",
+   "kategorie": "Interpretation",
+   "zeit": [
+    1960,
+    1969
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "schule",
+   "text": "Walter-Gropius-Schule mit Turnhalle, Fritz-Erler-Allee 86–94, 1965–1969, Entwurf Gropius; frühe Gesamtschule.",
+   "kategorie": "belegt",
+   "zeit": [
+    1965,
+    1969
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1251
+    ],
+    "ll": [
+     13.463193,
+     52.429092
+    ]
+   },
+   "quellen": [
+    "dk17"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "schule-lb",
+   "text": "Im Luftbild Mai 1969 ist der Schulkomplex mit seinen sternförmigen Bauteilen weitgehend errichtet.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1969,
+    1969
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1251
+    ],
+    "ll": [
+     13.463193,
+     52.429092
+    ]
+   },
+   "quellen": [
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "ideal-lb",
+   "text": "Das Ideal-Hochhaus (Fritz-Erler-Allee 120) ist im Luftbild Mai 1969 bereits als Hochhaus mit langem Schatten erkennbar; 1959 ist dort Acker.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1959,
+    1969
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1792
+    ],
+    "ll": [
+     13.46969,
+     52.425538
+    ]
+   },
+   "quellen": [
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "ideal-hoehe",
+   "text": "Ideal-Hochhaus: 30 Etagen / 89 m (Goethe-Institut) gegenüber 31 Etagen / 91 m (Guicharrousse). ALKIS führt 30 oberirdische Geschosse.",
+   "kategorie": "belegt",
+   "zeit": [
+    1969,
+    2026
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1792
+    ],
+    "ll": [
+     13.46969,
+     52.425538
+    ]
+   },
+   "quellen": [
+    "goe",
+    "gui",
+    "alkis"
+   ],
+   "stelle": null,
+   "widerspruch": "ideal",
+   "hinweis": null
+  },
+  {
+   "id": "gropiushaus",
+   "text": "Gesamtanlage Gropiushaus (Wohnhochhaus, Pavillon/Milchbar, Parkhaus), Entwurf Gropius/TAC, Bauherr GEHAG; Bau 1972–74, Datierung der Anlage 1966–1974.",
+   "kategorie": "belegt",
+   "zeit": [
+    1966,
+    1974
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1636,
+     1637
+    ],
+    "ll": [
+     13.468045,
+     52.426514
+    ]
+   },
+   "quellen": [
+    "dk42"
+   ],
+   "stelle": null,
+   "widerspruch": "gropiushaus",
+   "hinweis": null
+  },
+  {
+   "id": "gropiushaus-lb",
+   "text": "Luftbild 1969: das Grundstück des halbrunden Gropiushauses ist unbebaut. Luftbild März/April 1974: der Halbrund-Bau steht im Rohbau bzw. kurz vor Fertigstellung.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1969,
+    1974
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1636,
+     1637
+    ],
+    "ll": [
+     13.468045,
+     52.426514
+    ]
+   },
+   "quellen": [
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": "stützt die Bauzeit 1972–74"
+  },
+  {
+   "id": "gartenhof",
+   "text": "Gartenhof des Gropiushauses, 1973–1974, Gartenarchitekt Helmut Bournot; Gartendenkmal.",
+   "kategorie": "belegt",
+   "zeit": [
+    1973,
+    1974
+   ],
+   "ort": {
+    "typ": "punkt",
+    "xy": [
+     395836,
+     5809540
+    ],
+    "ll": [
+     13.468057,
+     52.426138
+    ]
+   },
+   "quellen": [
+    "dk41"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "denkmal-2019",
+   "text": "2019: Gropiushaus-Ensemble und Gartenhof werden unter Denkmalschutz gestellt.",
+   "kategorie": "belegt",
+   "zeit": [
+    2019,
+    2019
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1636,
+     1637
+    ],
+    "ll": [
+     13.468045,
+     52.426514
+    ]
+   },
+   "quellen": [
+    "dk42",
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "ev-kirche",
+   "text": "Evangelische Kirche mit Gemeindehaus und Pfarrhaus, Lipschitzallee 7, 1969–1971, Architekt Reinhold Barwich.",
+   "kategorie": "belegt",
+   "zeit": [
+    1969,
+    1971
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     2206
+    ],
+    "ll": [
+     13.473358,
+     52.431595
+    ]
+   },
+   "quellen": [
+    "dk05"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "kath-kirche",
+   "text": "Katholische Kirche mit Kindergarten und Gemeindehaus, Lipschitzallee 74, 1975–1977, Architekten Hans Schädel und Hermann Jünemann.",
+   "kategorie": "belegt",
+   "zeit": [
+    1975,
+    1977
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1328
+    ],
+    "ll": [
+     13.46272,
+     52.424286
+    ]
+   },
+   "quellen": [
+    "dk07"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "kath-kirche-lb",
+   "text": "Im Luftbild 1974 ist das Grundstück der katholischen Kirche noch Baustelle bzw. Freifläche; 1979 steht der Bau.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1974,
+    1979
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1328
+    ],
+    "ll": [
+     13.46272,
+     52.424286
+    ]
+   },
+   "quellen": [
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "muehle",
+   "text": "Windmühle Baumläuferweg 57, 1892 errichtet, 1992–93 umgebaut: ein Relikt aus der Zeit vor der Siedlung, im Luftbild 1959 sichtbar.",
+   "kategorie": "belegt",
+   "zeit": [
+    1892,
+    1993
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1803
+    ],
+    "ll": [
+     13.468052,
+     52.43211
+    ]
+   },
+   "quellen": [
+    "dk31",
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "u7",
+   "text": "2. Januar 1970: Die U7 wird zwischen Britz-Süd und Zwickauer Damm eröffnet, mit dem Bahnhof Lipschitzallee; bis Rudow am 1. Juli 1972.",
+   "kategorie": "belegt",
+   "zeit": [
+    1970,
+    1972
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1332
+    ],
+    "ll": [
+     13.462421,
+     52.424742
+    ]
+   },
+   "quellen": [
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": "Daten aus Sekundärquellen, siehe Inventar"
+  },
+  {
+   "id": "u7-lb",
+   "text": "Im Luftbild 1959 liegt die spätere U-Bahn-Trasse noch im Acker; 1969 ist die Trasse als Schneise mit Bauwerken erkennbar.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1959,
+    1969
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1332
+    ],
+    "ll": [
+     13.462421,
+     52.424742
+    ]
+   },
+   "quellen": [
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "acker-1959",
+   "text": "Oktober 1959, zum Planungsbeginn: Der Pilotausschnitt ist überwiegend Ackerflur mit Feldstreifen, einem Baumstreifen in Nord-Süd-Richtung und Kleinsiedlungen am Nordrand.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1959,
+    1959
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "bau-1969",
+   "text": "Mai 1969: Im Westteil des Ausschnitts stehen die Zeilen am Löwensteinring und die Atriumhäuser fertig; im Osten wird an den gestaffelten Bauten an der Goldammerstraße gebaut.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1969,
+    1969
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": "eigene Sichtprüfung, Gebäude einzeln datiert"
+  },
+  {
+   "id": "bau-1974",
+   "text": "März/April 1974: Das Zentrum um Gropiushaus, Bat-Yam-Platz und Lipschitzallee ist weitgehend gebaut; einzelne Grundstücke sind noch Baustelle.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1974,
+    1974
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "benennung",
+   "text": "September 1972: offizielle Benennung „Gropiusstadt“.",
+   "kategorie": "belegt",
+   "zeit": [
+    1972,
+    1972
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  },
+  {
+   "id": "tod-gropius",
+   "text": "5. Juli 1969: Walter Gropius stirbt in Boston.",
+   "kategorie": "belegt",
+   "zeit": [
+    1969,
+    1969
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": "Tagesdatum nach allgemeiner Biografie; in Guicharrousse nur das Jahr geprüft"
+  },
+  {
+   "id": "frage-rund",
+   "text": "Spekulation: Hätte der 1. TAC-Plan mit 13 Rundbauten und überwiegend vier Geschossen hier im Ausschnitt einen Rundbau als Nachbarschaftszentrum vorgesehen? Ohne den Plan (Harkness 1991, Bandel/Machule 1974) ist die Lage nicht bestimmbar.",
+   "kategorie": "Spekulation",
+   "zeit": [
+    1960,
+    1960
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "gui",
+    "dk42"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": "bewusst nicht als Geometrie dargestellt"
+  },
+  {
+   "id": "mess-methode",
+   "text": "Höhenmessung 1969: Aus zwei überlappenden Luftbildern vom Mai 1969 (Aufnahmeabstand rund 355 m) wurde die Parallaxe jedes großen Gebäudes gemessen und an 51 damals fertigen Bauten mit bekannter Geschosszahl geeicht (Flughöhe rund 2.200 m). Bei diesen Bauten weicht die Messung im Median um etwa 1 m von der Katasterhöhe ab.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1969,
+    1969
+   ],
+   "ort": {
+    "typ": "gebiet"
+   },
+   "quellen": [
+    "st",
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": "Kleine Bauten unter 4 Geschossen werden nicht verlässlich gemessen."
+  },
+  {
+   "id": "ideal-mess",
+   "text": "Stereo-Messung Mai 1969: Das Ideal-Hochhaus ist etwa 88–95 m hoch und hatte damit schon seine volle Höhe. Zwischen den Angaben 89 m und 91 m kann die Messung nicht entscheiden.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1969,
+    1969
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1792
+    ],
+    "ll": [
+     13.469668,
+     52.425554
+    ]
+   },
+   "quellen": [
+    "st"
+   ],
+   "stelle": null,
+   "widerspruch": "ideal",
+   "hinweis": "Spanne aus der Unsicherheit der Eichung"
+  },
+  {
+   "id": "mess-baustellen",
+   "text": "Im Mai 1969 noch im Bau: Walter-May-Weg 12 misst erst etwa 14 m, heute hat es 13 Geschosse. Hugo-Heimann-Straße 14, Lipschitzallee 36 und Zadekstraße 26 liegen noch auf Bodenhöhe; im Luftbild sind dort Baustellen zu sehen.",
+   "kategorie": "rekonstruiert",
+   "zeit": [
+    1969,
+    1969
+   ],
+   "ort": {
+    "typ": "gebaeude",
+    "ids": [
+     1233,
+     1229,
+     1479,
+     1184
+    ],
+    "ll": [
+     13.462096,
+     52.426173
+    ]
+   },
+   "quellen": [
+    "st",
+    "lb"
+   ],
+   "stelle": null,
+   "widerspruch": null,
+   "hinweis": null
+  }
+ ]
+}

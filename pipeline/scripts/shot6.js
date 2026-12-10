@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');const O='/tmp/claude-0/s/927773031208/scratchpad/';
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const errs=[];
+const mk=async(opt)=>{const p=await b.newPage(opt);p.on('pageerror',e=>errs.push('PE '+e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,200))});
+await p.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));await p.goto('http://localhost:8766/index.html');await p.waitForTimeout(12000);return p};
+let p=await mk({viewport:{width:1400,height:880}});
+await p.click('#yr1974');await p.click('#modes [data-m=neutral]');await p.click('#days [data-d="355"]');
+await p.$eval('#hour',e=>{e.value=12;e.dispatchEvent(new Event('input'))});await p.waitForTimeout(4000);await p.screenshot({path:O+'w3.png'});
+await p.click('#views button:nth-child(3)');await p.waitForTimeout(5000);await p.screenshot({path:O+'w4.png'});
+await p.close();
+p=await mk({...require('playwright').devices['iPhone 13'],colorScheme:'dark'});await p.screenshot({path:O+'w5.png'});
+console.log(errs);await b.close()})();

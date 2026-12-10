@@ -1,0 +1,51 @@
+{
+ "1959_10_5140_pan": {
+  "von": "1959_10_5130_pan",
+  "tie": 1039,
+  "ref_inl": 0,
+  "diff_m": null,
+  "quelle": "Kette"
+ },
+ "1959_10_5120_pan": {
+  "von": "1959_10_5130_pan",
+  "tie": 1656,
+  "ref_inl": 0,
+  "diff_m": null,
+  "quelle": "Kette"
+ },
+ "1959_10_5110_pan": {
+  "von": "1959_10_5120_pan",
+  "tie": 2856,
+  "ref_inl": 0,
+  "diff_m": null,
+  "quelle": "Kette"
+ },
+ "1959_10_5150_pan": {
+  "von": "1959_10_5140_pan",
+  "tie": 1808,
+  "ref_inl": 0,
+  "diff_m": null,
+  "quelle": "Kette"
+ },
+ "1959_10_584_pan": {
+  "von": "1959_10_5110_pan",
+  "tie": 959,
+  "ref_inl": 0,
+  "diff_m": null,
+  "quelle": "Kette"
+ },
+ "1959_10_581_pan": {
+  "von": "1959_10_5130_pan",
+  "tie": 117,
+  "ref_inl": 0,
+  "diff_m": null,
+  "quelle": "Kette"
+ },
+ "1959_10_580_pan": {
+  "von": "1959_10_581_pan",
+  "tie": 2707,
+  "ref_inl": 0,
+  "diff_m": null,
+  "quelle": "Kette"
+ }
+}

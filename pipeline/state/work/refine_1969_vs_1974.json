@@ -1,0 +1,49 @@
+{
+ "1969_10_35_951_pan": {
+  "inlier": 107,
+  "korrektur_m": 5.1
+ },
+ "1969_10_35_952_pan": {
+  "inlier": 120,
+  "korrektur_m": 3.0
+ },
+ "1969_10_35_953_pan": {
+  "inlier": 107,
+  "korrektur_m": 2.5
+ },
+ "1969_10_35_954_pan": {
+  "inlier": 93,
+  "korrektur_m": 5.0
+ },
+ "1969_10_35_955_pan": {
+  "inlier": 106,
+  "korrektur_m": 5.6
+ },
+ "1969_10_35_956_pan": {
+  "inlier": 85,
+  "korrektur_m": 5.9
+ },
+ "1969_10_35_957_pan": {
+  "inlier": 94,
+  "korrektur_m": 6.1
+ },
+ "1969_10_36_43_pan": "keine Verfeinerung",
+ "1969_10_36_44_pan": {
+  "inlier": 92,
+  "korrektur_m": 4.5
+ },
+ "1969_10_36_45_pan": {
+  "inlier": 81,
+  "korrektur_m": 3.6
+ },
+ "1969_10_36_46_pan": {
+  "inlier": 83,
+  "korrektur_m": 4.5
+ },
+ "1969_10_36_47_pan": {
+  "inlier": 93,
+  "korrektur_m": 2.5
+ },
+ "1969_10_36_48_pan": "keine Verfeinerung",
+ "1969_10_36_49_pan": "keine Verfeinerung"
+}

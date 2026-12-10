@@ -1,0 +1,13 @@
+const {chromium}=require('playwright');const O='/tmp/claude-0/s/927773031208/scratchpad/';
+(async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+const p=await b.newPage({viewport:{width:1400,height:880}});const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+await p.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
+await p.goto('http://localhost:8766/index.html');await p.waitForTimeout(8000);
+await p.click('#yr1974');await p.waitForTimeout(800);await p.screenshot({path:O+'t_grow.png'});
+await p.click('#tourGo');await p.waitForTimeout(5000);await p.screenshot({path:O+'t1.png'});
+for(let i=0;i<3;i++){await p.click('#tNext');await p.waitForTimeout(600)}await p.waitForTimeout(4500);await p.screenshot({path:O+'t4.png'});
+for(let i=0;i<5;i++){await p.click('#tNext');await p.waitForTimeout(600)}await p.waitForTimeout(4500);await p.screenshot({path:O+'t9.png'});
+const q=await b.newPage({viewport:{width:400,height:860}});q.on('pageerror',e=>errs.push(e.message));
+await q.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
+await q.goto('http://localhost:8766/index.html');await q.waitForTimeout(7000);await q.click('#tourGo');await q.waitForTimeout(5000);await q.screenshot({path:O+'tphone.png'});
+console.log(errs);await b.close()})();

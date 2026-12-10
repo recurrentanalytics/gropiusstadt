@@ -1,0 +1,50 @@
+{
+ "1979_10_14_286_pan": {
+  "inlier": 90,
+  "korrektur_m": 5.1
+ },
+ "1979_10_14_287_pan": {
+  "inlier": 93,
+  "korrektur_m": 3.8
+ },
+ "1979_10_14_288_pan": {
+  "inlier": 99,
+  "korrektur_m": 3.0
+ },
+ "1979_10_14_289_pan": {
+  "inlier": 123,
+  "korrektur_m": 5.9
+ },
+ "1979_10_14_290_pan": {
+  "inlier": 129,
+  "korrektur_m": 10.9
+ },
+ "1979_10_14_291_pan": {
+  "inlier": 97,
+  "korrektur_m": 12.5
+ },
+ "1979_10_15_186_pan": {
+  "inlier": 125,
+  "korrektur_m": 4.1
+ },
+ "1979_10_15_187_pan": {
+  "inlier": 82,
+  "korrektur_m": 4.8
+ },
+ "1979_10_15_188_pan": {
+  "inlier": 120,
+  "korrektur_m": 2.5
+ },
+ "1979_10_15_189_pan": {
+  "inlier": 83,
+  "korrektur_m": 3.1
+ },
+ "1979_10_15_190_pan": {
+  "inlier": 91,
+  "korrektur_m": 4.1
+ },
+ "1979_10_15_191_pan": {
+  "inlier": 109,
+  "korrektur_m": 5.2
+ }
+}

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Gropiusstadt 3D Pilot</title>
+<meta name="claude:search" content="Interaktive 3D-Karte eines Ausschnitts der Berliner Gropiusstadt um den U-Bahnhof Lipschitzallee. Man wechselt zwischen Luftbildern von 1959, 1969, 1974, 1979 und heute, sieht die Gebäude mit echten Dachformen nach Bauzeit wachsen, stellt Sonnenstand und Schatten ein und öffnet Aussagen mit Quellen. Farben zeigen, wie sicher eine Datierung ist; für 1969 sind Gebäudehöhen aus einem Stereo-Luftbildpaar gemessen. Eine geführte Zeitreise fliegt durch die Stationen. Ähnlich einem historischen Stadtatlas oder Zeitreise-Kartenviewer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="maplibre-gl.css" rel="stylesheet">
+<style>
+/* VOICE work: ein Forschungswerkzeug, ruhig und genau, das seine Unsicherheit zeigt
+   IDEA ein Stadtatlas mit Zeitschichten: Luftbild als Blatt, Gebäude als Blöcke, Randspalte als Legende und Apparat
+   PICTURE die 3D-Karte selbst, randlos, Gebäude nach Datierungssicherheit eingefärbt
+   COLOUR Betongrau als Grund, Ultramarin in vier Sicherheitsstufen, Orange nur für die Auswahl, Gelb für gemessene Bauzustände, Magenta für Spekulation
+   TYPE Jost (geometrische Grotesk der Bauhaus-Zeit) für Titel und Jahre, Inter für Text
+   LAYOUT Laptop: Karte links, Randspalte 400px rechts; Handy: Karte oben 56svh, Randspalte darunter */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121419);--ink:light-dark(#16181d,#e9eaee);--mute:light-dark(#5b606b,#a2a7b3);--rule:light-dark(#e3e4e8,#2a2d35);--ground:light-dark(#d9d6cf,#1d1f24);--panel2:light-dark(#f3f3f5,#1a1c22);
+--b1:#1d2bd8;--b2:#6077ff;--b3:light-dark(#c3cbf3,#56608f);--b4:#9a9ca3;--sel:#ff6a1a;--spec:#d6127e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 410px;height:100%}
+#map{position:relative;background:var(--ground);height:100%}
+#load{position:absolute;inset:auto 16px 16px auto;background:var(--bg);padding:8px 12px;border-radius:6px;font-size:13px;color:var(--mute);z-index:2}
+aside{overflow-y:auto;border-left:1px solid var(--rule);padding:22px 22px 40px}
+h1{font:600 30px/1.05 Jost,Futura,sans-serif;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+h2{font:600 15px/1.3 Inter,sans-serif;margin:22px 0 8px}
+p{margin:0 0 8px}
+.lede{color:var(--mute);font-size:14px}
+.years{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--rule);border-radius:8px;overflow:hidden;margin-top:14px}
+.years button{font:600 17px Jost,sans-serif;min-height:46px;border:0;border-right:1px solid var(--rule);background:transparent;color:var(--ink);cursor:pointer}
+.years button:last-child{border-right:0}
+.years button[aria-pressed=true],.years button[aria-pressed=true]:hover{background:var(--ink);color:var(--bg)}
+.years button:focus-visible,.seg button:focus-visible,.chk input:focus-visible,.claim:focus-visible{outline:3px solid var(--sel);outline-offset:-3px}
+.cap{font-size:13px;color:var(--mute);margin-top:6px;min-height:2.6em}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+[hidden]{display:none!important}
+.ghost{display:block;width:100%;margin:6px 0 4px;font:600 14px Inter,sans-serif;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer}.ghost[aria-pressed=true]{border-color:var(--ink);border-width:2px}
+.seg button{font:500 14px Inter,sans-serif;min-height:40px;padding:0 12px;border:1px solid var(--rule);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer}
+@media(hover:hover){.seg button:hover,.years button:not([aria-pressed=true]):hover{background:var(--panel2)}}
+.seg button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.chk{display:flex;align-items:center;gap:10px;min-height:36px;font-size:14px}
+.chk input{width:18px;height:18px;accent-color:var(--b1)}
+input[type=range]{width:100%;accent-color:var(--b1);height:28px}
+.legend{display:grid;gap:4px}
+.lg{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.sw{width:16px;height:16px;border-radius:3px}
+.lg b{font-weight:500;font-variant-numeric:tabular-nums;color:var(--mute)}
+.lg small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+.card{background:var(--panel2);border-radius:8px;padding:14px 16px;margin-top:8px}
+.card h3{font:600 18px/1.2 Jost,sans-serif;margin:0 0 6px}
+.card dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 12px;margin:8px 0 0;font-size:14px}
+.card dt{color:var(--mute)}.card dd{margin:0}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;color:#fff;white-space:nowrap}
+.t-belegt{background:var(--b1)}.t-rekonstruiert{background:var(--b2)}.t-abgeleitet{background:var(--b3);color:#16181d}.t-unbekannt{background:var(--b4)}.t-Interpretation{background:#3b8a6e}.t-Spekulation{background:var(--spec)}
+.claims{display:grid;gap:6px}
+.claim{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:10px;text-align:left;background:transparent;border:0;border-top:1px solid var(--rule);padding:9px 0 4px;color:var(--ink);font:14px/1.45 Inter,sans-serif;cursor:pointer}
+.claim .y{font:600 14px Jost,sans-serif;white-space:nowrap}
+.claim.dim{opacity:.55}
+.claim:hover .x{text-decoration:underline}
+.src{font-size:13px;color:var(--mute);margin-top:6px}
+.src a{color:inherit}
+details{border-top:1px solid var(--rule);padding-top:8px;margin-top:18px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+details li{font-size:13px;margin-bottom:6px;color:var(--mute)}
+a{color:var(--b1)}
+:root[data-theme=dark] a{color:#9fb0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) a{color:#9fb0ff}}
+.maplibregl-ctrl-attrib{font-size:11px}
+#big{position:absolute;top:10px;right:16px;z-index:2;pointer-events:none;text-align:right;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55)}
+#big b{display:block;font:600 clamp(52px,9vw,112px)/.9 Jost,sans-serif;letter-spacing:-.03em}
+#big span{font:500 14px Inter,sans-serif}
+#tour{position:absolute;left:16px;bottom:44px;z-index:3;width:min(440px,calc(100% - 32px));background:var(--bg);color:var(--ink);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:14px 16px 12px;display:none}
+#tour.on{display:block}
+#tour .ty{font:600 26px/1 Jost,sans-serif}
+#tour p{font-size:15px;margin:8px 0}
+#tour .tsrc{font-size:13px;color:var(--mute)}
+#tour .bar{height:3px;background:var(--rule);border-radius:2px;margin:10px 0;overflow:hidden}
+#tour .bar i{display:block;height:100%;width:0;background:var(--sel)}
+#tour .tb{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#tour .tb span{margin-left:auto;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.btn{font:500 14px Inter,sans-serif;min-height:40px;padding:0 14px;border:1px solid var(--rule);border-radius:20px;background:var(--bg);color:var(--ink);cursor:pointer}
+.go{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;margin-top:16px;border:0;border-radius:8px;background:var(--sel);color:#fff;font:600 17px Jost,sans-serif;cursor:pointer}
+.go:focus-visible,.btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.go svg{width:16px;height:16px;fill:currentColor}
+@media(max-width:760px){#map{height:64svh}#tour{left:8px;bottom:30px;width:calc(100% - 16px);padding:10px 12px 8px}#tour .ty{font-size:20px}#tour p{font-size:13.5px;line-height:1.4;margin:4px 0;max-height:5.7em;overflow:auto}#tour .tsrc{display:none}#tour .bar{margin:6px 0}#tour .btn{min-height:36px;padding:0 10px;font-size:13px}#big b{font-size:48px}#big span{font-size:12px}}
+@media(max-width:760px){body{overflow:auto}.app{display:block;height:auto}#map{height:56svh}aside{border-left:0;padding:18px 16px 40px}h1{font-size:26px}}
+.live{margin-top:10px;border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:14px}
+.live h3{font:600 14px Inter,sans-serif;margin:12px 0 4px}.live h3:first-child{margin-top:0}
+.live table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.live td{padding:2px 4px 2px 0;vertical-align:top}
+.live .late{color:#b91c1c}.live ul{margin:4px 0;padding-left:18px}.live li{margin:3px 0}
+.fc{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}.fc b{display:block;font-weight:600}
+.vm{font:600 11px Inter,sans-serif;padding:1px 5px;border-radius:4px;background:#f0d722;color:#111;white-space:nowrap;pointer-events:none;box-shadow:0 1px 2px #0004}.vm.u{background:#1f5aa6;color:#fff}
+</style>
+</head>
+<body>
+<div class="app">
+<div id="map"><div id="load">Lade Karte …</div><div id="big"><b id="bigY">1969</b><span id="bigS">Luftbild Mai 1969</span></div><div id="tour" role="region" aria-label="Zeitreise" aria-live="polite"><div class="ty" id="tY"></div><p id="tT"></p><div class="tsrc" id="tS"></div><div class="bar"><i id="tP"></i></div><div class="tb"><button class="btn" id="tPrev" type="button">Zurück</button><button class="btn" id="tPause" type="button">Pause</button><button class="btn" id="tNext" type="button">Weiter</button><button class="btn" id="tEnd" type="button">Beenden</button><span id="tN"></span></div></div></div>
+<aside>
+<h1>Gropiusstadt</h1>
+<p class="lede">Die ganze Großsiedlung, 3,0 × 2,2 km. Luftbilder 1959–1979, Gebäude nach Bauzeit, Aussagen mit Quellen. Farben zeigen, wie sicher eine Angabe ist.</p>
+<div class="years" id="years" role="group" aria-label="Zeitschnitt"></div>
+<div class="cap" id="cap"></div>
+<button class="go" id="tourGo" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>Zeitreise 1959 bis heute</button>
+<button type="button" class="ghost" id="liveGo" aria-pressed="false" disabled>● Jetzt: Wetter, Verkehr, Baustellen</button>
+<div class="live" id="live" hidden></div>
+<h2>Ansicht</h2>
+<div class="seg" id="views" role="group" aria-label="Kamera"></div>
+<h2>Ebenen</h2>
+<label class="chk"><input type="checkbox" id="lbOn" checked> Luftbild</label>
+<label class="chk" for="lbOp" style="justify-content:space-between;min-height:24px;font-size:13px;color:var(--mute)"><span>heute (2025)</span><span>gewähltes Jahr</span></label>
+<input type="range" id="lbOp" min="0" max="100" value="100" aria-label="Überblenden zwischen heute und gewähltem Jahr">
+<label class="chk"><input type="checkbox" id="bOn" checked> Gebäude 3D</label>
+<label class="chk"><input type="checkbox" id="tOn" checked> Bäume (Baumkataster)</label>
+<label class="chk" id="fWrap" hidden><input type="checkbox" id="fOn" checked> Fassaden-Mesh 2025 (nur „heute“)</label>
+<label class="chk"><input type="checkbox" id="cOn" checked> Orte von Aussagen</label>
+<label class="chk"><input type="checkbox" id="eOn"> Einwohner je Hektar 2025</label>
+<div id="eLeg" hidden style="display:grid;grid-template-columns:repeat(5,1fr);gap:2px;font-size:12px;color:var(--mute);margin:0 0 6px 28px;text-align:center"><span style="border-top:8px solid #e3f1e9">&lt;50</span><span style="border-top:8px solid #a9d6be">50</span><span style="border-top:8px solid #62b08f">150</span><span style="border-top:8px solid #2c8167">300</span><span style="border-top:8px solid #0f4f3f">450+</span></div>
+<label class="chk"><input type="checkbox" id="dOn"> Höhenmessung 1969 als Farbbild</label>
+<div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin:0 0 4px 28px"><span>2 m</span><span style="height:8px;border-radius:4px;background:linear-gradient(90deg,#0d0887,#7e03a8,#cc4778,#f89540,#f0f921)"></span><span>70 m+</span></div>
+<h2>Sonne und Schatten</h2>
+<div class="seg" id="days" role="group" aria-label="Datum"><button type="button" data-d="80" aria-pressed="false">21. März</button><button type="button" data-d="172" aria-pressed="true">21. Juni</button><button type="button" data-d="355" aria-pressed="false">21. Dezember</button></div>
+<label class="chk" for="hour" style="justify-content:space-between;min-height:30px"><span>Uhrzeit</span><b id="hourL" style="font:600 16px Jost,sans-serif;font-variant-numeric:tabular-nums">15:00</b></label>
+<input type="range" id="hour" min="4" max="22" step="0.25" value="15" aria-label="Uhrzeit">
+<p class="src" id="sunL"></p>
+<button type="button" class="ghost" id="dayPlay" aria-pressed="false">▶ Tageslauf abspielen</button>
+<label class="chk"><input type="checkbox" id="shOn" checked> Schatten</label>
+<label class="chk"><input type="checkbox" id="shSum"> Sonnenstunden am Boden (ganzer Tag)</label>
+<div id="shLeg" hidden><div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin:0 0 4px 28px"><span>0 h</span><span style="height:8px;border-radius:4px;background:linear-gradient(90deg,#1c1f5e,#6b3d99,#e8803a,#ffe66b)"></span><span id="shMax">16 h</span></div>
+<p class="src" style="margin-left:28px">Berechnet aus Gebäudeformen und Bäumen des gewählten Jahres, Sonnenstand alle 15 Minuten. Baumkronen gelten als undurchlässig, Gelände als eben. Gebäude ohne Baumkataster-Bäume in Höfen erscheinen sonniger als in Wirklichkeit.</p></div>
+<h2>Darstellung</h2>
+<div class="seg" id="modes" role="group" aria-label="Farben"><button type="button" data-m="sicherheit" aria-pressed="true">Farben: Sicherheit</button><button type="button" data-m="neutral" aria-pressed="false">Farben: Bauwerk</button></div>
+<label class="chk"><input type="checkbox" id="stOn" checked> Geschosslinien</label>
+<h2>Legende</h2>
+<div class="legend" id="legend"></div>
+<div id="detail"></div>
+<h2 id="clh">Aussagen bis 1969</h2>
+<div class="claims" id="claims"></div>
+<details>
+<summary>Was die Karte nicht zeigt</summary>
+<ul>
+<li>Gebäudeformen und Geschosszahlen stammen aus dem heutigen Kataster (ALKIS). Abgerissene oder umgebaute Bauten erscheinen in ihrer heutigen Form oder fehlen.</li>
+<li>Gebäudeform und Dach stammen aus dem amtlichen 3D-Modell LoD2 (Stand 2026). In früheren Jahren wird diese heutige Form gezeigt, außer wo die Stereo-Messung 1969, 1974 oder 1979 eine geringere Höhe ergab: Dann steht dort ein Block in der gemessenen Höhe (orange). Die Messung kann einen Rohbau nicht von einem niedrigeren Vorgängerbau unterscheiden.</li>
+<li>Fassaden sind nicht abgebildet. Die Geschosslinien teilen die Wand nur nach der Geschosszahl des Katasters; Fenster und Material sind unbekannt.</li>
+<li>Bäume: nur öffentliche Straßen- und Grünanlagenbäume. Bäume auf Wohnungsbaugrundstücken fehlen. Parkbäume ohne Pflanzjahr erscheinen nur heute; fehlende Höhen sind aus dem Stammumfang geschätzt. In früheren Jahren ist die Baumgröße aus dem Alter geschätzt.</li>
+<li>Sonnenstand berechnet für Berlin; Schatten fallen nur auf eine ebene Fläche, das Gelände ist nicht modelliert.</li>
+<li>Große Bauten sind einzeln datiert, im Kernausschnitt per Sichtprüfung, sonst per Stereo-Höhenmessung (nur Bauten ab 16 m Dachhöhe): „ab 1969“ heißt im Mai 1969 als Bau oder Rohbau erkennbar, nicht fertig. Kleine Häuser tragen nur den Blockwert des Umweltatlas (überwiegendes Jahrzehnt) und erscheinen erst beim folgenden Zeitschnitt.</li>
+<li>Die Pläne von 1960/61 (1. und 2. TAC-Plan) liegen nicht vor. Deshalb gibt es keine Ebene mit geplanten Bauten; die Karte erfindet keine Geometrie.</li>
+<li>Live-Lage: Momentaufnahme zum angegebenen Stand, keine laufende Verbindung (die Seite darf keine fremden Server abfragen). Weiße Fläche im Süden: Das Orthofoto 2025 endet an der Landesgrenze.</li>
+<li>Lagegenauigkeit der Luftbilder: 1974 und 1979 etwa 1–3 m, 1969 bis 9 m im Südosten, 1959 etwa 10–30 m. 1959 deckt nur gut die Hälfte des Gebiets ab (schwarze Flächen). Die Höhenkarte 1969 zeigt nur den Kernausschnitt um die Lipschitzallee.</li>
+</ul>
+</details>
+<details>
+<summary>Quellen</summary>
+<ul id="srcs"></ul>
+</details>
+</aside>
+</div>
+<script src="maplibre-gl.js"></script>
+<script src="three.min.js"></script>
+<script src="twin.js"></script>
+<script>
+{
+const YEARS=[
+ {y:1959,k:'1959',cap:'Luftbild 7. Oktober 1959, Maßstab 1:10.000. Zustand bei Planungsbeginn.'},
+ {y:1969,k:'1969',cap:'Luftbild 5.–15. Mai 1969, 1:10.000. Hauptbauphase.'},
+ {y:1974,k:'1974',cap:'Luftbild 28. März – 9. April 1974, 1:10.000. Zentrum weitgehend gebaut.'},
+ {y:1979,k:'1979',cap:'Luftbild Mai 1979, 1:10.000. Fertige Siedlung.'},
+ {y:9999,k:'2025',label:'heute',cap:'TrueOrthofoto Sommer 2025, Gebäude nach Kataster 2026.'}];
+const MC='#12a6c8',BC='#e9cf3a';let tw=null;
+const SC={belegt:{c:'#1d2bd8',t:'belegt',d:'Datum aus Denkmaldatenbank'},rekonstruiert:{c:'#6077ff',t:'rekonstruiert',d:'Sichtprüfung der Luftbilder'},abgeleitet:{c:'#c3cbf3',t:'abgeleitet',d:'Blockwert Umweltatlas, Jahrzehnt'},unbekannt:{c:'#9a9ca3',t:'unbekannt',d:'nur heutiger Bestand'}};
+const CC={belegt:'#1d2bd8',rekonstruiert:'#6077ff',Interpretation:'#3b8a6e',Spekulation:'#d6127e'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;let cur='A',shown={A:'',B:''},anim=0,prevY=1969,year=YEARS[1],B=null,CL=null,map=null,sel=null,view='schraeg',frame=null;
+$('years').innerHTML=YEARS.map((o,i)=>`<button type="button" id="yr${o.k}" data-i="${i}" aria-pressed="false">${o.label||o.y}</button>`).join('');
+const VIEWS=[{k:'plan',t:'Planerblick'},{k:'schraeg',t:'Schräg'},{k:'auge',t:'Augenhöhe'}];
+$('views').innerHTML=VIEWS.map(v=>`<button type="button" id="v-${v.k}" data-k="${v.k}" aria-pressed="false">${v.t}</button>`).join('');
+const ylabel=y=>y>=9999?'heute':y;
+function cent(f){let sx=0,sy=0,n=0;const g=f.geometry,P=g.type==='Polygon'?[g.coordinates]:g.coordinates;for(const p of P)for(const c of p[0]){sx+=c[0];sy+=c[1];n++}return[sx/n,sy/n]}
+function byId(id){return B.features.find(f=>f.id===id)}
+function camera(k,anim=true){
+  view=k;for(const v of VIEWS)$('v-'+v.k).setAttribute('aria-pressed',v.k===k);
+  const c=[(frame[0][0]+frame[2][0])/2,(frame[0][1]+frame[2][1])/2];
+  let o;
+  if(k==='plan'){const xs=frame.map(p=>p[0]),ys=frame.map(p=>p[1]),cb=map.cameraForBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:16});o={center:cb.center,zoom:cb.zoom,pitch:0,bearing:0}}
+  else if(k==='schraeg')o={center:c,zoom:15.4,pitch:58,bearing:-28};
+  else{const g=CL.aussagen.find(a=>a.id==='gartenhof').ort.ll;o={center:[g[0],g[1]+.0002],zoom:17.9,pitch:82,bearing:-8}}
+  if(window.innerWidth<760&&k==='schraeg')o.zoom-=.7;
+  anim?map.easeTo({...o,duration:1400}):map.jumpTo(o);
+}
+function counts(){const n={belegt:0,rekonstruiert:0,abgeleitet:0,unbekannt:0,gemessen:0,bau:0};const Y=String(year.y);for(const f of B.features){const p=f.properties;if(!(year.y>=9999||p.ab<=year.y))continue;const m=p.st&&p.st[Y];if(m)n[m[1]==='fertig'?'gemessen':'bau']++;else n[p.s]++}return n}
+function legend(){const n=counts();const yy=year.y<9999?year.y:'';$('legend').innerHTML=(n.gemessen?`<div class="lg"><span class="sw" style="background:${MC}"></span><span>fertig, Höhe gemessen<small>Stereo-Luftbildpaar ${yy}</small></span><b>${n.gemessen}</b></div>`:'')+(n.bau?`<div class="lg"><span class="sw" style="background:${BC}"></span><span>niedriger als heute, gemessen<small>Rohbau, Baugrube oder Vorgängerbau</small></span><b>${n.bau}</b></div>`:'')+Object.entries(SC).map(([k,v])=>`<div class="lg"><span class="sw" style="background:${v.c}"></span><span>${v.t}<small>${v.d}</small></span><b>${n[k]}</b></div>`).join('')}
+function claimYear(a){return a.zeit[0]}
+function claims(){
+  const L=CL.aussagen.filter(a=>claimYear(a)<=year.y).sort((a,b)=>claimYear(b)-claimYear(a)||a.zeit[1]-b.zeit[1]);
+  const prev=YEARS[Math.max(0,YEARS.indexOf(year)-1)].y;
+  $('clh').textContent=year.y>=9999?'Alle Aussagen':'Aussagen bis '+year.y;
+  $('claims').innerHTML=L.map(a=>{const z=a.zeit[0]===a.zeit[1]?a.zeit[0]:a.zeit[0]+'–'+a.zeit[1];const old=year.y<9999&&YEARS.indexOf(year)>0&&a.zeit[1]<=prev;return `<button type="button" class="claim${old?' dim':''}" data-id="${esc(a.id)}"><span class="y">${esc(z)}</span><span><span class="tag t-${esc(a.kategorie)}">${esc(a.kategorie)}</span> <span class="x">${esc(a.text)}</span></span></button>`}).join('')||'<p class="lede">Keine Aussagen für diesen Zeitschnitt.</p>';
+}
+function srcList(ids){return ids.map(i=>{const q=CL.quellen[i];return q?`<li>${q.url?`<a href="${esc(q.url)}">${esc(q.titel)}</a>`:esc(q.titel)} <span>(${esc(q.art)})</span></li>`:''}).join('')}
+function showClaim(id,move=true){
+  const a=CL.aussagen.find(x=>x.id===id);if(!a)return;
+  const w=a.widerspruch?CL.widersprueche[a.widerspruch]:'';
+  $('detail').innerHTML=`<h2>Aussage</h2><div class="card"><p><span class="tag t-${esc(a.kategorie)}">${esc(a.kategorie)}</span> ${esc(a.zeit[0])}${a.zeit[1]!==a.zeit[0]?'–'+esc(a.zeit[1]):''}</p><p>${esc(a.text)}</p>${a.stelle?`<p class="src">Fundstelle: ${esc(a.stelle)}</p>`:''}${w?`<p class="src"><b>Widerspruch:</b> ${esc(w)}</p>`:''}${a.hinweis?`<p class="src">${esc(a.hinweis)}</p>`:''}<ul class="src">${srcList(a.quellen)}</ul></div>`;
+  if(a.ort.typ==='gebaeude'){select(a.ort.ids[0],false)}
+  if(move&&a.ort.ll)map.easeTo({center:a.ort.ll,zoom:Math.max(map.getZoom(),16.4),duration:900});
+}
+let EWD=null;
+function blockInfo(p){if(p.eb==null||!EWD)return'';const e=EWD.features[p.eb].properties;if(!e.ew)return'';
+  const pc=x=>Math.round(100*x/e.ew)+' %';
+  return`<dt>Wohnblock 2025</dt><dd>${esc(e.ew.toLocaleString('de-DE'))} Einwohner auf ${esc(e.ha.toLocaleString('de-DE'))} ha (${esc(Math.round(e.d))} je ha)<br>unter 18: ${pc(e.u18)} · ab 65: ${pc(e.a65)}<br><span class="src">Block, nicht Gebäude. ${esc(e.t)}. Amt für Statistik Berlin-Brandenburg</span></dd>`}
+function select(id,card=true){
+  sel=id;tw&&tw.select(id===null?-1:id);if(id===null)return;
+  if(!card)return;
+  const p=byId(id).properties,sc=SC[p.s];
+  const rel=CL.aussagen.filter(a=>a.ort.typ==='gebaeude'&&a.ort.ids.includes(id));
+  const ab=p.ab>=9999?'nicht datiert':p.ab===1980?'nach 1979':'ab '+p.ab;
+  $('detail').innerHTML=`<h2>Gebäude</h2><div class="card"><h3>${esc(p.adr||'ohne Adresse')}</h3><span class="tag t-${esc(p.s)}">${esc(sc.t)}</span>${p.u?' <span class="tag t-unbekannt">unsicher</span>':''}<dl><dt>Sichtbar</dt><dd>${esc(ab)}</dd>${p.dd?`<dt>Denkmal</dt><dd>${esc(p.dd)} · <a href="https://denkmaldatenbank.berlin.de/daobj.php?obj_dok_nr=${esc(p.dr)}">${esc(p.dr)}</a></dd>`:''}<dt>Methode</dt><dd>${esc(p.m)}</dd><dt>Geschosse</dt><dd>${esc(p.aog)} (Kataster 2026, als Block ${esc(p.h)} m)</dd>${p.hx?`<dt>Höhe heute</dt><dd>${esc(p.hx)} m (LoD2, Dachfirst)</dd>`:''}${p.st?`<dt>Gemessen</dt><dd>${Object.entries(p.st).map(([y,v])=>esc(y)+': '+(v[0]<2.5?'Bodenhöhe':'etwa '+esc(Math.round(v[0]))+' m')+(v[1]!=='fertig'?' ('+esc(v[1])+')':'')).join('<br>')}<br><span class="src">mittlere Dachhöhe, Stereo-Luftbildpaar</span></dd>`:''}${blockInfo(p)}${p.fn?`<dt>Funktion</dt><dd>${esc(p.fn)}</dd>`:''}${p.bt?`<dt>Block</dt><dd>${esc(p.bt)}${p.bd?', '+esc(p.bd):''}</dd>`:''}</dl>${p.hw?`<p class="src">${esc(p.hw)}</p>`:''}${rel.length?`<p class="src">Aussagen: ${rel.map(a=>`<a href="#" data-c="${esc(a.id)}">${esc(a.text.slice(0,60))}…</a>`).join(' · ')}</p>`:''}</div>`;
+}
+const imgs={};
+function pre(k){return imgs[k]||(imgs[k]=new Promise(r=>{const i=new Image();i.onload=i.onerror=()=>r();i.src='lb_'+k+'.jpg'}))}
+function op(){return $('lbOp').value/100}
+function fadeImg(k){
+  const u='lb_'+k+'.jpg';if(shown[cur]===u)return;
+  const nx=cur==='A'?'B':'A',old=cur;
+  pre(k).then(()=>{
+    shown[nx]=u;map.getSource('lb'+nx).updateImage({url:u,coordinates:frame});cur=nx;
+    map.moveLayer('lb'+nx,'dsm');
+    const t0=performance.now(),D=RM?1:900;
+    const st=now=>{const t=Math.max(0,Math.min(1,(now-t0)/D));map.setPaintProperty('lb'+nx,'raster-opacity',t*op());if(t<1)requestAnimationFrame(st);else map.setPaintProperty('lb'+old,'raster-opacity',0)};
+    map.setPaintProperty('lb'+nx,'raster-opacity',0);requestAnimationFrame(st);
+  });
+}
+function dsmVis(force){if(!map||!map.getLayer('dsm'))return;const on=(force||$('dOn').checked)&&year.y===1969;vis('dsm',on);tw&&tw.setOpacity(on?.22:1)}
+let day=172;
+function sunUpd(){const h=+$('hour').value;const hh=Math.floor(h),mm=Math.round((h-hh)*60);$('hourL').textContent=hh+':'+String(mm).padStart(2,'0');
+  if(!tw)return;const s=tw.setSun(day,h,$('shOn').checked);sky(s.el);
+  $('sunL').textContent=s.el>0?`Sonnenhöhe ${Math.round(s.el)}°, Richtung ${Math.round(s.az)}° (${['Nord','Nordost','Ost','Südost','Süd','Südwest','West','Nordwest'][Math.round(s.az/45)%8]})`:'Sonne unter dem Horizont';}
+function mixc(a,b,t){const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+function sky(el){if(!map||!map.setSky)return;
+  const d=Math.max(0,Math.min(1,el/25)),n=Math.max(0,Math.min(1,(-el+1)/7)); // d: Tag, n: Nacht
+  let skyC=mixc('#f0a46e','#7fb2e6',d),hor=mixc('#f7c79a','#e4eef7',d),fog=mixc('#e9c9a8','#e8edf2',d);
+  if(n>0){skyC=mixc(skyC,'#0b1430',n);hor=mixc(hor,'#2a3558',n);fog=mixc(fog,'#1a2036',n)}
+  map.setSky({'sky-color':skyC,'horizon-color':hor,'fog-color':fog,'sky-horizon-blend':.6,'horizon-fog-blend':.6,'fog-ground-blend':.75,'atmosphere-blend':.8});
+  const b=el>0?Math.min(1,.55+el/20):Math.max(.18,.55+el/12);
+  for(const l of['now','lbA','lbB'])if(map.getLayer(l))map.setPaintProperty(l,'raster-brightness-max',b);
+  document.body.classList.toggle('dusk',el<4)}
+let dayT=null;
+function dayStop(){if(dayT){cancelAnimationFrame(dayT);dayT=null}$('dayPlay').textContent='▶ Tageslauf abspielen';$('dayPlay').setAttribute('aria-pressed','false')}
+$('dayPlay').addEventListener('click',()=>{if(dayT){dayStop();return}
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){$('hour').value=12;sunUpd();return}
+  $('dayPlay').textContent='❚❚ Tageslauf anhalten';$('dayPlay').setAttribute('aria-pressed','true');
+  const H=$('hour'),a=+H.min,b=+H.max,dur=24000;let t0=performance.now()-((+H.value-a)/(b-a))*dur;if(+H.value>=b-.3)t0=performance.now();
+  const f=now=>{const t=(now-t0)/dur;if(t>=1){H.value=b;sunUpd();dayStop();return}H.value=a+(b-a)*t;sunUpd();dayT=requestAnimationFrame(f)};dayT=requestAnimationFrame(f)});
+function shSumUpd(){const on=$('shSum').checked;$('shLeg').hidden=!on;tw&&tw.sunHours(day,on,r=>{$('shMax').textContent=(Math.round(r.len*4)/4).toLocaleString('de-DE')+' h'})}
+$('shSum').addEventListener('change',shSumUpd);
+$('eOn').addEventListener('change',e=>{$('eLeg').hidden=!e.target.checked;map&&map.setLayoutProperty('ew','visibility',e.target.checked?'visible':'none')});
+$('hour').addEventListener('input',sunUpd);$('shOn').addEventListener('change',sunUpd);
+$('days').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;day=+b.dataset.d;for(const x of $('days').children)x.setAttribute('aria-pressed',x===b);sunUpd();if($('shSum').checked)shSumUpd()});
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('modes').children)x.setAttribute('aria-pressed',x===b);tw&&tw.setMode(b.dataset.m)});
+$('tOn').addEventListener('change',e=>tw&&tw.setTrees(e.target.checked));
+$('fOn').addEventListener('change',e=>tw&&tw.setFacadeOn(e.target.checked));
+$('stOn').addEventListener('change',e=>tw&&tw.setStorey(e.target.checked));
+const TOUR=[
+ {y:1959,c:'acker-1959',cam:'plan'},
+ {y:1959,c:'muehle',cam:{id:1803,zoom:17.2,pitch:60,bearing:30}},
+ {y:1959,c:'plan-tac1',cam:'schraeg'},
+ {y:1959,c:'plan-rund13',cam:{id:1636,zoom:16.9,pitch:55,bearing:-20}},
+ {y:1959,c:'zitat-peters',cam:{id:1231,zoom:16,pitch:50,bearing:-40}},
+ {y:1969,c:'bau-1969',cam:'schraeg'},
+ {y:1969,c:'mess-methode',cam:'plan',dsm:true},
+ {y:1969,c:'mess-baustellen',cam:{id:1233,zoom:16.9,pitch:62,bearing:-35}},
+ {y:1969,c:'ideal-lb',cam:{id:1792,zoom:16.8,pitch:68,bearing:-50}},
+ {y:1969,c:'ideal-mess',cam:{id:1792,zoom:17.3,pitch:78,bearing:20}},
+ {y:1969,c:'schule',cam:{id:1251,zoom:17,pitch:55,bearing:20}},
+ {y:1969,c:'zitat-gropius-1966',cam:{id:1339,zoom:16.2,pitch:62,bearing:-10}},
+ {y:1974,c:'gropiushaus-lb',cam:{id:1636,zoom:17,pitch:62,bearing:-15}},
+ {y:1974,c:'gartenhof',cam:'auge'},
+ {y:1979,c:'kath-kirche-lb',cam:{id:1328,zoom:17.2,pitch:55,bearing:40}},
+ {y:9999,c:'denkmal-2019',cam:{id:1636,zoom:16.6,pitch:64,bearing:150},orbit:true}];
+let ti=-1,tTimer=0,tStart=0,tPaused=false,tLeft=0;const TD=11000;
+function fly(cam,orbit){
+  if(typeof cam==='string'){camera(cam);return}
+  const c=cent(byId(cam.id));const o={center:c,zoom:cam.zoom-(window.innerWidth<760?.6:0),pitch:cam.pitch,bearing:cam.bearing};
+  if(RM){map.jumpTo(o);return}
+  map.flyTo({...o,duration:3200,curve:1.3});
+  if(orbit)map.once('moveend',()=>{if(ti>=0)map.easeTo({bearing:cam.bearing+70,duration:9000,easing:t=>t})});
+}
+function tShow(i){
+  ti=(i+TOUR.length)%TOUR.length;const st=TOUR[ti],a=CL.aussagen.find(x=>x.id===st.c);
+  setYear(YEARS.find(y=>y.y===st.y));
+  const z=a.zeit[0]===a.zeit[1]?a.zeit[0]:a.zeit[0]+'–'+a.zeit[1];
+  $('tY').textContent=z;$('tT').textContent=a.text;
+  $('tS').textContent=a.kategorie+' · '+a.quellen.map(q=>CL.quellen[q]?.titel.split(':')[0].split('(')[0].trim()).join('; ');
+  $('tN').textContent=(ti+1)+' / '+TOUR.length;
+  showClaim(st.c,false);fly(st.cam,st.orbit);dsmVis(!!st.dsm);
+  tLeft=TD;tPaused=false;$('tPause').textContent='Pause';tRun();
+}
+function tRun(){clearInterval(tTimer);tStart=performance.now();const L=tLeft;
+  tTimer=setInterval(()=>{const left=L-(performance.now()-tStart);tLeft=left;$('tP').style.width=(100*(1-left/TD))+'%';if(left<=0){clearInterval(tTimer);if(ti<TOUR.length-1)tShow(ti+1);else $('tPause').textContent='Neu starten'}},100)}
+function tStop(){clearInterval(tTimer);ti=-1;$('tour').classList.remove('on');dsmVis()}
+$('tourGo').addEventListener('click',()=>{if(!map)return;$('tour').classList.add('on');if(window.innerWidth<760)$('map').scrollIntoView({behavior:'smooth'});tShow(0)});
+$('tNext').addEventListener('click',()=>tShow(ti+1));
+$('tPrev').addEventListener('click',()=>tShow(ti-1));
+$('tEnd').addEventListener('click',tStop);
+$('tPause').addEventListener('click',()=>{if(ti===TOUR.length-1&&tLeft<=0){tShow(0);return}tPaused=!tPaused;$('tPause').textContent=tPaused?'Weiter abspielen':'Pause';if(tPaused)clearInterval(tTimer);else tRun()});
+function setYear(o){
+  if(typeof liveOn!=='undefined'&&liveOn&&o.k!=='2025')liveSet(false);
+  year=o;YEARS.forEach(x=>$('yr'+x.k).setAttribute('aria-pressed',x===o));
+  $('cap').textContent=o.cap;$('bigY').textContent=o.label||o.y;$('bigS').textContent=o.k==='2025'?'Orthofoto 2025':'Luftbild '+o.cap.split(',')[0].replace('Luftbild ','');
+  if(map&&map.getSource('lbA')){fadeImg(o.k);tw&&tw.setYear(o.y,prevY!==o.y);dsmVis();map.setFilter('cl',['all',['has','yr'],['<=',['get','yr'],o.y]]);}
+  prevY=o.y;
+  if(B){legend();claims()}
+}
+$('years').addEventListener('click',e=>{const b=e.target.closest('button');if(b){if(ti>=0)tStop();setYear(YEARS[+b.dataset.i])}});
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&map){if(ti>=0)tStop();camera(b.dataset.k)}});
+$('claims').addEventListener('click',e=>{const b=e.target.closest('.claim');if(b)showClaim(b.dataset.id)});
+$('detail').addEventListener('click',e=>{const a=e.target.closest('[data-c]');if(a){e.preventDefault();showClaim(a.dataset.c)}});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const i=YEARS.indexOf(year);if(e.key==='ArrowRight'&&i<4)setYear(YEARS[i+1]);if(e.key==='ArrowLeft'&&i>0)setYear(YEARS[i-1])});
+const vis=(id,on)=>map&&map.getLayer(id)&&map.setLayoutProperty(id,'visibility',on?'visible':'none');
+$('lbOn').addEventListener('change',e=>{for(const l of['lbA','lbB','now'])vis(l,e.target.checked)});
+$('lbOp').addEventListener('input',()=>map&&map.setPaintProperty('lb'+cur,'raster-opacity',op()));
+$('bOn').addEventListener('change',e=>tw&&tw.setVisible(e.target.checked));
+$('cOn').addEventListener('change',e=>vis('cl',e.target.checked));
+$('dOn').addEventListener('change',e=>{if(e.target.checked&&year.y!==1969)setYear(YEARS[1]);dsmVis()});
+setYear(year);
+
+/* ---------- Live-Lage ---------- */
+var LV=null,liveOn=false,vMk=[];
+const UBA=['sehr gut','gut','mäßig','schlecht','sehr schlecht'];
+const tBer=(iso,o)=>new Date(iso).toLocaleString('de-DE',Object.assign({timeZone:'Europe/Berlin'},o||{hour:'2-digit',minute:'2-digit'}));
+const DIRS=['Nord','Nordost','Ost','Südost','Süd','Südwest','West','Nordwest'];
+function liveGeo(){const f=[];(LV.verkehr||[]).forEach((v,i)=>{const g=v.geom;if(!g)return;for(const gg of(g.geometries||[g]))f.push({type:'Feature',properties:{i,art:v.art},geometry:gg})});return{type:'FeatureCollection',features:f}}
+function liveVeh(){if(!tw)return;const L=[];vMk.forEach(m=>m.remove());vMk=[];
+  for(const v of LV.fahrzeuge||[]){const [x,y]=tw.toL(v.lon,v.lat);let h=0;if(v.nlat!=null){const [nx,ny]=tw.toL(v.nlon,v.nlat);if(Math.hypot(nx-x,ny-y)>1)h=Math.atan2(nx-x,ny-y)*180/Math.PI}
+    const u=v.art==='subway';L.push({id:v.id,x,y,h,w:u?2.65:2.55,l:u?100:12,ht:u?3.4:3.1,col:u?'#1f5aa6':'#f0d722',under:u});
+    const el=document.createElement('div');el.className='vm'+(u?' u':'');el.textContent=v.linie+' → '+(v.richtung||'').replace(/^(U |S\+U |S )/,'').replace(/ \(Berlin\)/,'');
+    vMk.push(new maplibregl.Marker({element:el,offset:[0,-14]}).setLngLat([v.lon,v.lat]).addTo(map))}
+  tw.setVehicles(L,true)}
+function livePanel(){const W=LV.wetter||{},q=[];
+  const stand=tBer(LV.stand,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+  q.push(`<h3>Stand ${esc(stand)} Uhr</h3><p class="src" style="margin:0">Momentaufnahme der Quellen zu diesem Zeitpunkt, keine laufende Verbindung. Positionen der Fahrzeuge sind gemeldete Schätzwerte der BVG.</p>`);
+  if(W.temperature!=null)q.push(`<h3>Wetter (DWD)</h3><p style="margin:0">${W.temperature.toFixed(1).replace('.',',')} °C, Bewölkung ${W.cloud_cover??'–'} %, ${W.precipitation_60>0?`Niederschlag ${String(W.precipitation_60).replace('.',',')} mm/h`:'trocken'}. Wind ${Math.round(W.wind_speed_10||0)} km/h aus ${DIRS[Math.round((W.wind_direction_10||0)/45)%8]}${W.wind_gust_speed_10?`, Böen ${Math.round(W.wind_gust_speed_10)} km/h`:''}.</p>`);
+  const fc=(LV.vorhersage||[]).filter((_,i)=>i%3===0).slice(0,8);
+  if(fc.length)q.push(`<div class="fc" aria-label="Vorhersage">${fc.map(f=>`<span>${tBer(f.t,{hour:'2-digit'})}<b>${Math.round(f.temp)}°</b>${f.wahrsch!=null?f.wahrsch+' %':''}</span>`).join('')}</div><p class="src" style="margin:2px 0 0">Temperatur und Regenwahrscheinlichkeit, alle 3 Stunden.</p>`);
+  q.push(`<p class="src">${(LV.warnungen||[]).length?LV.warnungen.map(w=>`<b>${esc(w.titel||w.event||'Warnung')}</b> ${esc(w.text||'')}`).join('<br>'):'Keine amtliche Wetterwarnung des DWD für den Ort.'}</p>`);
+  const A=LV.luft;if(A&&A.index!=null)q.push(`<h3>Luft</h3><p style="margin:0">Luftqualität ${esc(UBA[A.index]||'?')} (${Object.entries(A.komponenten||{}).map(([k,v])=>`${k} ${v.wert} µg/m³`).join(', ')}).</p><p class="src" style="margin:2px 0 0">${esc(A.station)}, ${esc(A.zeit)}</p>`);
+  const D=LV.abfahrten||{};if(Object.keys(D).length){q.push('<h3>Nächste U-Bahnen</h3><table>');for(const [st,l] of Object.entries(D)){q.push(`<tr><td colspan="3"><b>${esc(st)}</b></td></tr>`);for(const d of l.slice(0,4))q.push(`<tr><td>${tBer(d.zeit||d.plan)}</td><td>${esc(d.linie)} → ${esc((d.richtung||'').replace(/^(U |S\+U |S )/,''))}</td><td class="${d.ausfall||d.verspaetung>=3?'late':''}">${d.ausfall?'fällt aus':d.verspaetung?'+'+d.verspaetung+' min':''}</td></tr>`)}q.push('</table>')}
+  const V=LV.verkehr||[];if(V.length)q.push(`<h3>Baustellen und Sperrungen (${V.length})</h3><p class="src" style="margin:0">So von der Verkehrsinformationszentrale gemeldet. ${(()=>{const n=V.filter(v=>{const m=(v.bis||'').match(/(\d+)\.(\d+)\.(\d+)/);return m&&new Date(+m[3],m[2]-1,+m[1]+1)<new Date(LV.stand)}).length;return n?n+' davon mit überschrittenem Enddatum; ob sie noch bestehen, ist offen.':''})()}</p><ul>${V.map((v,i)=>`<li><a href="#" data-v="${i}">${esc(v.strasse||'')}</a>: ${esc(v.art)}${v.abschnitt?', '+esc(v.abschnitt):''}. ${esc(v.text||'')}${v.bis?` <span class="src">bis ${esc(v.bis.split(' ')[0])}${(()=>{const m=v.bis.match(/(\d+)\.(\d+)\.(\d+)/);return m&&new Date(+m[3],m[2]-1,+m[1]+1)<new Date(LV.stand)?', Enddatum vorbei, aber weiter gemeldet':''})()}</span>`:''}</li>`).join('')}</ul>`);
+  q.push(`<p class="src">Fahrzeuge: ${(LV.fahrzeuge||[]).length} im Ausschnitt. Busse gelb, U7 blau und unter der Erde (Zuglänge schematisch 100 m). Quellen: DWD über Bright Sky, BVG über transport.rest (inoffizielle Schnittstelle), Verkehrsinformationszentrale Berlin, Umweltbundesamt.${(LV.fehler||[]).length?' Nicht erreichbar: '+esc(LV.fehler.join(', ')):''}</p>`);
+  $('live').innerHTML=q.join('')}
+function liveSet(on){liveOn=on;$('liveGo').setAttribute('aria-pressed',on);$('live').hidden=!on;
+  if(!tw||!LV)return;
+  vis('vz-l',on);vis('vz-p',on);tw.setLive(on);vMk.forEach(m=>m.getElement().style.display=on?'':'none');
+  if(on){if(ti>=0)tStop();setYear(YEARS[4]);const d=new Date(LV.stand),y0=Date.UTC(d.getUTCFullYear(),0,0);day=Math.floor((d-y0)/864e5);
+    const hb=+tBer(LV.stand,{hour:'numeric',hour12:false}),mb=+tBer(LV.stand,{minute:'numeric'});$('hour').value=Math.max(4,Math.min(22,hb+Math.round(mb/15)/4));
+    document.querySelectorAll('#days button').forEach(b=>b.setAttribute('aria-pressed','false'));
+    const W=LV.wetter||{},rr=(LV.regen||[])[0];tw.setWeather({cloud:(W.cloud_cover||0)/100,rain:Math.max(W.precipitation_60||0,rr?rr.mittel:0),wind:W.wind_speed_10||0,windDir:W.wind_direction_10||0});
+    sunUpd();livePanel()}
+  else{tw.setWeather({cloud:0,rain:0,wind:0});sunUpd()}}
+function liveInit(){getJSON('live.json').then(j=>{LV=j;
+  map.addSource('vz',{type:'geojson',data:liveGeo()});
+  map.addLayer({id:'vz-l',type:'line',source:'vz',filter:['==',['geometry-type'],'LineString'],layout:{visibility:'none','line-cap':'round'},paint:{'line-color':'#b91c1c','line-width':5,'line-dasharray':[1.2,.8]}});
+  map.addLayer({id:'vz-p',type:'circle',source:'vz',filter:['==',['geometry-type'],'Point'],layout:{visibility:'none'},paint:{'circle-color':'#b91c1c','circle-radius':6,'circle-stroke-color':'#fff','circle-stroke-width':2}});
+  for(const l of['vz-l','vz-p'])map.on('click',l,e=>{const v=LV.verkehr[e.features[0].properties.i];new maplibregl.Popup({maxWidth:'260px'}).setLngLat(e.lngLat).setHTML(`<b>${esc(v.strasse)}</b><br>${esc(v.art)}: ${esc(v.text||'')}${v.bis?'<br>bis '+esc(v.bis):''}`).addTo(map)});
+  liveVeh();tw.setLive(false);vMk.forEach(m=>m.getElement().style.display='none');$('liveGo').disabled=false;if(liveOn)liveSet(true)}).catch(e=>{$('liveGo').textContent='Live-Daten nicht verfügbar';console.warn(e)})}
+$('liveGo').addEventListener('click',()=>liveSet(!liveOn));
+$('live').addEventListener('click',e=>{const a=e.target.closest('[data-v]');if(!a)return;e.preventDefault();const g=LV.verkehr[+a.dataset.v].geom;if(!g)return;const c=[];const w=x=>typeof x[0]==='number'?c.push(x):x.forEach(w);for(const gg of(g.geometries||[g]))w(gg.coordinates);
+  const xs=c.map(p=>p[0]),ys=c.map(p=>p[1]);map.fitBounds([[Math.min(...xs),Math.min(...ys)],[Math.max(...xs),Math.max(...ys)]],{padding:80,maxZoom:17,pitch:50})});
+$('days').addEventListener('click',()=>{if(liveOn)liveSet(false)});
+async function getJSON(u){const r=await fetch(u);if(!r.ok)throw new Error(u+': '+r.status);return r.json()}
+if(typeof maplibregl==='undefined'){$('load').textContent='Kartenbibliothek konnte nicht geladen werden.'}else Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),getJSON('claims.json'),getJSON('lod2.json'),getJSON('lod2geom.json').then(j=>{const s=atob(j.i16),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);const a=new Int16Array(u.buffer),f=new Float32Array(a.length);for(let i=0;i<a.length;i++)f[i]=a[i]*j.scale;return f}),getJSON('trees.json'),getJSON('ew2025.geojson')]).then(([F,b,c,LJ,LB,TJ,EW])=>{EWD=EW;
+  frame=F.corners;B=b;CL=c;
+  $('srcs').innerHTML=srcList(Object.keys(CL.quellen));
+  const pts={type:'FeatureCollection',features:CL.aussagen.filter(a=>a.ort.ll).map(a=>({type:'Feature',properties:{id:a.id,k:a.kategorie,yr:a.zeit[0]},geometry:{type:'Point',coordinates:a.ort.ll}}))};
+  const dark=matchMedia('(prefers-color-scheme: dark)').matches&&document.documentElement.dataset.theme!=='light'||document.documentElement.dataset.theme==='dark';
+  map=new maplibregl.Map({container:'map',maxPitch:85,attributionControl:false,
+    style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':dark?'#1d1f24':'#d9d6cf'}}]},
+    center:[(frame[0][0]+frame[2][0])/2,(frame[0][1]+frame[2][1])/2],zoom:15,maxBounds:[[frame[0][0]-.02,frame[2][1]-.012],[frame[1][0]+.02,frame[0][1]+.012]]});
+  map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'top-left');
+  map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Luftbilder, Orthofoto, ALKIS: Geoportal Berlin, DL-DE-Zero 2.0'}));
+  map.on('load',()=>{
+    if(map.setLight)map.setLight({anchor:'viewport',color:'#ffffff',intensity:.42,position:[1.3,210,35]});
+    if(map.setSky)map.setSky({'sky-color':dark?'#20232b':'#cfd8e6','horizon-color':dark?'#2b2e36':'#eef0f2','sky-horizon-blend':.6});
+    map.addSource('now',{type:'image',url:'lb_2025.jpg',coordinates:frame});
+    map.addLayer({id:'now',type:'raster',source:'now',paint:{'raster-fade-duration':0}});
+    shown.A='lb_'+year.k+'.jpg';shown.B='lb_2025.jpg';
+    map.addSource('lbA',{type:'image',url:shown.A,coordinates:frame});map.addSource('lbB',{type:'image',url:shown.B,coordinates:frame});
+    map.addLayer({id:'lbB',type:'raster',source:'lbB',paint:{'raster-opacity':0,'raster-fade-duration':0}});
+    map.addLayer({id:'lbA',type:'raster',source:'lbA',paint:{'raster-opacity':op(),'raster-fade-duration':0}});
+    map.addSource('dsm',{type:'image',url:'hoehe_1969.png',coordinates:F.dsm||frame});
+    map.addLayer({id:'dsm',type:'raster',source:'dsm',layout:{visibility:'none'},paint:{'raster-fade-duration':0,'raster-opacity':.92}});
+    map.addSource('c',{type:'geojson',data:pts});
+    if(typeof THREE==='undefined'||!window.Twin)throw new Error('3D-Bibliothek fehlt');
+    tw=Twin.create(map,{origin:LJ.origin,B,lod2:{pos:LB,list:LJ.buildings},trees:TJ,ext:LJ.ext||[2960,2240]});liveInit();
+    map.addSource('ew',{type:'geojson',data:EW});
+    map.addLayer({id:'ew',type:'fill',source:'ew',layout:{visibility:'none'},paint:{'fill-opacity':.72,'fill-outline-color':'#ffffff','fill-color':['step',['get','d'],'#e3f1e9',50,'#a9d6be',150,'#62b08f',300,'#2c8167',450,'#0f4f3f']}},'twin');
+    map.addLayer({id:'cl',type:'circle',source:'c',filter:['all',['has','yr'],['<=',['get','yr'],year.y]],paint:{'circle-radius':7,'circle-color':['match',['get','k'],'belegt',CC.belegt,'rekonstruiert',CC.rekonstruiert,'Interpretation',CC.Interpretation,CC.Spekulation],'circle-stroke-color':'#fff','circle-stroke-width':2,'circle-pitch-alignment':'map'}});
+    map.on('click',e=>{
+      const c=map.queryRenderedFeatures(e.point,{layers:['cl']});
+      if(c.length){showClaim(c[0].properties.id);return}
+      const h=tw.pick(e.point.x,e.point.y);
+      if(h&&h.merged>=0)select(h.merged);else if(h){select(null);$('detail').innerHTML=`<h2>Gebäude</h2><div class="card"><p>Gebäude ohne Datierung (außerhalb der Auswertung). Form aus LoD2, Kennung ${esc(h.lod2)}.</p></div>`}else{select(null);$('detail').innerHTML=''}
+    });
+    for(const l of['cl']){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
+    camera('schraeg',false);
+    $('load').remove();
+    tw.setYear(year.y,false);sunUpd();
+    fetch('fassaden.json').then(r=>r.ok?r.json():null).then(J=>{if(J&&J.groups&&tw.setFacades(J))$('fWrap').hidden=false}).catch(()=>{});
+    setYear(year);
+    showClaim('ideal-lb');
+    for(const y of YEARS)pre(y.k);
+  });
+}).catch(err=>{$('load').textContent='Daten konnten nicht geladen werden: '+err.message});
+}
+</script>
+</body>
+</html>
