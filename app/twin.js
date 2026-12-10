@@ -202,16 +202,17 @@ function create(map,D){
   const vMat=new T3.MeshLambertMaterial({color:0xffffff}),uMat=new T3.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.6,depthTest:false});
   const MAXV=200,iV=new T3.InstancedMesh(VG,vMat,MAXV),iU=new T3.InstancedMesh(VG,uMat,MAXV);iV.castShadow=true;iU.renderOrder=5;
   for(const m of[iV,iU]){m.frustumCulled=false;m.count=0;scene.add(m)}
-  let veh=[],vAnim=null;const vq=new T3.Quaternion(),vz=new T3.Vector3(0,0,1),vcol=new T3.Color();
+  let veh=[],vAnim=null,vSlow=false,vTimer=0;const vq=new T3.Quaternion(),vz=new T3.Vector3(0,0,1),vcol=new T3.Color();
   function drawV(t){let a=0,b=0;
-    for(const v of veh){const k=t,x=v.x0+(v.x-v.x0)*k,y=v.y0+(v.y-v.y0)*k,hd=v.h0+(((v.h-v.h0+540)%360)-180)*k;
+    for(const v of veh){const k=t,x=v.x0+(v.x-v.x0)*k,y=v.y0+(v.y-v.y0)*k,hd=v.h0+(((v.h-v.h0+540)%360)-180)*k;v.cx=x;v.cy=y;v.ch=hd;
       vq.setFromAxisAngle(vz,-hd*Math.PI/180);M4.compose(v3.set(x,y,v.under?-9:0),vq,sc.set(v.w,v.l,v.ht));vcol.set(v.col);
       if(v.under){iU.setMatrixAt(b,M4);iU.setColorAt(b,vcol);b++}else{iV.setMatrixAt(a,M4);iV.setColorAt(a,vcol);a++}}
     iV.count=a;iU.count=b;for(const m of[iV,iU]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
-  function setVehicles(list,animate){
+  function setVehicles(list,animate,ms){
     const old=new Map(veh.map(v=>[v.id,v]));
-    veh=list.slice(0,MAXV).map(v=>{const o=old.get(v.id);return Object.assign({},v,{x0:o?o.x:v.x,y0:o?o.y:v.y,h0:o?o.h:v.h})});
-    if(animate){const t0=performance.now();vAnim=now=>{const k=Math.min(1,(now-t0)/1800);drawV(k*k*(3-2*k));return k<1}}else drawV(1);
+    veh=list.slice(0,MAXV).map(v=>{const o=old.get(v.id);return Object.assign({},v,{x0:o?o.cx??o.x:v.x,y0:o?o.cy??o.y:v.y,h0:o?o.ch??o.h:v.h})});
+    const D=ms||1800;vSlow=D>5000;
+    if(animate){const t0=performance.now();vAnim=now=>{const k=Math.min(1,(now-t0)/D);drawV(D>5000?k:k*k*(3-2*k));return k<1}}else drawV(1);
     map.triggerRepaint()}
   const RN=4000,rg=new T3.BufferGeometry(),rp=new Float32Array(RN*6);
   for(let i=0;i<RN;i++){const x=(Math.random()-.5)*EW,y=(Math.random()-.5)*EH,z=Math.random()*220;rp.set([x,y,z,x,y,z-3.5],i*6)}
@@ -235,7 +236,8 @@ function create(map,D){
       if(SH.want!==null&&!anim){runSunHours(this.r);this.r.resetState()}
       this.r.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
       this.r.render(scene,cam);
-      if(anim||vAnim||rOn)map.triggerRepaint();
+      if(anim||rOn||vAnim&&!vSlow)map.triggerRepaint();
+      else if(vAnim&&!vTimer)vTimer=setTimeout(()=>{vTimer=0;map.triggerRepaint()},120);
     }};
   map.addLayer(layer,D.before);
   let rt=null;

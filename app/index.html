@@ -89,7 +89,7 @@ a{color:var(--b1)}
 @media(max-width:760px){body{overflow:auto}.app{display:block;height:auto}#map{height:56svh}aside{border-left:0;padding:18px 16px 40px}h1{font-size:26px}}
 .live{margin-top:10px;border:1px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:14px}
 .live h3{font:600 14px Inter,sans-serif;margin:12px 0 4px}.live h3:first-child{margin-top:0}
-.live table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.live td{padding:2px 4px 2px 0;vertical-align:top}
+.live table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.live td{padding:2px 4px 2px 0;vertical-align:top}.live td:last-child{white-space:nowrap}
 .live .late{color:#b91c1c}.live ul{margin:4px 0;padding-left:18px}.live li{margin:3px 0}
 .fc{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;font-size:12px;text-align:center;font-variant-numeric:tabular-nums}.fc b{display:block;font-weight:600}
 .vm{font:600 11px Inter,sans-serif;padding:1px 5px;border-radius:4px;background:#f0d722;color:#111;white-space:nowrap;pointer-events:none;box-shadow:0 1px 2px #0004}.vm.u{background:#1f5aa6;color:#fff}
@@ -148,7 +148,7 @@ a{color:var(--b1)}
 <li>Sonnenstand berechnet für Berlin; Schatten fallen nur auf eine ebene Fläche, das Gelände ist nicht modelliert.</li>
 <li>Große Bauten sind einzeln datiert, im Kernausschnitt per Sichtprüfung, sonst per Stereo-Höhenmessung (nur Bauten ab 16 m Dachhöhe): „ab 1969“ heißt im Mai 1969 als Bau oder Rohbau erkennbar, nicht fertig. Kleine Häuser tragen nur den Blockwert des Umweltatlas (überwiegendes Jahrzehnt) und erscheinen erst beim folgenden Zeitschnitt.</li>
 <li>Die Pläne von 1960/61 (1. und 2. TAC-Plan) liegen nicht vor. Deshalb gibt es keine Ebene mit geplanten Bauten; die Karte erfindet keine Geometrie.</li>
-<li>Live-Lage: Momentaufnahme zum angegebenen Stand, keine laufende Verbindung (die Seite darf keine fremden Server abfragen). Weiße Fläche im Süden: Das Orthofoto 2025 endet an der Landesgrenze.</li>
+<li>Live-Lage: Als Claude-Artifact eine Momentaufnahme zum angegebenen Stand, weil die Seite dort keine fremden Server abfragen darf. Auf eigenem Hosting lädt sie Fahrzeuge, U-Bahn-Abfahrten und aktuelles Wetter laufend nach; Vorhersage, Warnungen, Luft und Baustellen bleiben eine Momentaufnahme. Weiße Fläche im Süden: Das Orthofoto 2025 endet an der Landesgrenze.</li>
 <li>Lagegenauigkeit der Luftbilder: 1974 und 1979 etwa 1–3 m, 1969 bis 9 m im Südosten, 1959 etwa 10–30 m. 1959 deckt nur gut die Hälfte des Gebiets ab (schwarze Flächen). Die Höhenkarte 1969 zeigt nur den Kernausschnitt um die Lipschitzallee.</li>
 </ul>
 </details>
@@ -334,33 +334,70 @@ const UBA=['sehr gut','gut','mäßig','schlecht','sehr schlecht'];
 const tBer=(iso,o)=>new Date(iso).toLocaleString('de-DE',Object.assign({timeZone:'Europe/Berlin'},o||{hour:'2-digit',minute:'2-digit'}));
 const DIRS=['Nord','Nordost','Ost','Südost','Süd','Südwest','West','Nordwest'];
 function liveGeo(){const f=[];(LV.verkehr||[]).forEach((v,i)=>{const g=v.geom;if(!g)return;for(const gg of(g.geometries||[g]))f.push({type:'Feature',properties:{i,art:v.art},geometry:gg})});return{type:'FeatureCollection',features:f}}
-function liveVeh(){if(!tw)return;const L=[];vMk.forEach(m=>m.remove());vMk=[];
+var vMm=new Map(),mkT=0;
+function liveVeh(ms){if(!tw)return;const L=[],seen=new Set();
   for(const v of LV.fahrzeuge||[]){const [x,y]=tw.toL(v.lon,v.lat);let h=0;if(v.nlat!=null){const [nx,ny]=tw.toL(v.nlon,v.nlat);if(Math.hypot(nx-x,ny-y)>1)h=Math.atan2(nx-x,ny-y)*180/Math.PI}
-    const u=v.art==='subway';L.push({id:v.id,x,y,h,w:u?2.65:2.55,l:u?100:12,ht:u?3.4:3.1,col:u?'#1f5aa6':'#f0d722',under:u});
-    const el=document.createElement('div');el.className='vm'+(u?' u':'');el.textContent=v.linie+' → '+(v.richtung||'').replace(/^(U |S\+U |S )/,'').replace(/ \(Berlin\)/,'');
-    vMk.push(new maplibregl.Marker({element:el,offset:[0,-14]}).setLngLat([v.lon,v.lat]).addTo(map))}
-  tw.setVehicles(L,true)}
+    const u=v.art==='subway';L.push({id:v.id,x,y,h,w:u?2.65:2.55,l:u?100:12,ht:u?3.4:3.1,col:u?'#1f5aa6':'#f0d722',under:u});seen.add(v.id);
+    let m=vMm.get(v.id);
+    if(!m){const el=document.createElement('div');el.className='vm'+(u?' u':'');el.style.display=liveOn?'':'none';
+      m={el,mk:new maplibregl.Marker({element:el,offset:[0,-14]}).setLngLat([v.lon,v.lat]).addTo(map),a:[v.lon,v.lat]};vMm.set(v.id,m)}
+    else m.a=m.mk.getLngLat().toArray();
+    m.b=[v.lon,v.lat];m.el.textContent=v.linie+' → '+(v.richtung||'').replace(/^(U |S\+U |S )/,'').replace(/ \(Berlin\)/,'')}
+  for(const [id,m] of vMm)if(!seen.has(id)){m.mk.remove();vMm.delete(id)}
+  vMk=[...vMm.values()].map(m=>m.mk);
+  const D=ms||1800,t0=performance.now();clearTimeout(mkT);
+  (function step(){const k=Math.min(1,(performance.now()-t0)/D),e=D>5000?k:k*k*(3-2*k);
+    for(const m of vMm.values())m.mk.setLngLat([m.a[0]+(m.b[0]-m.a[0])*e,m.a[1]+(m.b[1]-m.a[1])*e]);
+    if(k<1)mkT=setTimeout(step,D>5000?120:16)})();
+  tw.setVehicles(L,true,D)}
+/* Laufende Verbindung: nur außerhalb des Artifacts möglich (dort verbietet die CSP fremde Server) */
+const BVG='https://v6.bvg.transport.rest',LBOX={north:52.4375,west:13.4440,south:52.4150,east:13.4890};
+const UBAHN={'900082201':'U Lipschitzallee','900083102':'U Wutzkyallee','900083101':'U Zwickauer Damm'};
+const PIV={veh:30e3,dep:60e3,wx:600e3};
+var DIRECT=null,liveT={};
+async function getX(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return r.json()}
+function normVeh(v){const z=(v.nextStopovers||[]).find(s=>{const t=s.arrival||s.departure;return t&&new Date(t)>new Date()})||{},st=z.stop||{},lc=st.location||{};
+  return{linie:v.line.name,art:v.line.product,richtung:v.direction,id:v.tripId,lat:v.location.latitude,lon:v.location.longitude,naechster:st.name,nlat:lc.latitude,nlon:lc.longitude,verspaetung:z.arrivalDelay}}
+const LJOBS={
+  veh:async()=>{const d=await getX(BVG+'/radar?'+new URLSearchParams(Object.assign({results:120,frames:1,duration:30,polylines:false},LBOX)));
+    LV.fahrzeuge=(d.movements||d).map(normVeh);liveVeh(PIV.veh-1500)},
+  dep:async()=>{const r=await Promise.all(Object.keys(UBAHN).map(id=>getX(`${BVG}/stops/${id}/departures?duration=30&results=12&remarks=false`)));
+    LV.abfahrten={};Object.values(UBAHN).forEach((n,i)=>LV.abfahrten[n]=(r[i].departures||r[i]).map(x=>({linie:x.line.name,richtung:x.direction,zeit:x.when||x.plannedWhen,plan:x.plannedWhen,verspaetung:x.delay,ausfall:!!x.cancelled})))},
+  wx:async()=>{const p=LV.ausschnitt||[13.444,52.415,13.489,52.4375];const c=(await getX(`https://api.brightsky.dev/current_weather?lat=${(p[1]+p[3])/2}&lon=${(p[0]+p[2])/2}`)).weather;
+    LV.wetter=Object.assign({},LV.wetter,c);if(liveOn)liveWx()}};
+function liveLoop(){clearTimeout(liveT.h);if(!liveOn||DIRECT===false||document.hidden||liveT.busy)return;
+  const now=Date.now(),due=Object.keys(LJOBS).filter(k=>!(now-(liveT[k]||0)<PIV[k]-500));
+  if(!due.length){liveT.h=setTimeout(liveLoop,5e3);return}
+  liveT.busy=true;LV.zeit=LV.zeit||{};LV.fehlerLive=LV.fehlerLive||{};
+  Promise.allSettled(due.map(k=>{liveT[k]=now;return LJOBS[k]()})).then(r=>{liveT.busy=false;
+    r.forEach((x,i)=>{const k=due[i];if(x.status==='fulfilled'){LV.zeit[k]=new Date().toISOString();delete LV.fehlerLive[k]}else LV.fehlerLive[k]=String(x.reason)});
+    const was=DIRECT;if(DIRECT===null)DIRECT=r.some(x=>x.status==='fulfilled');
+    if(liveOn){if(was===null&&DIRECT)liveSet(true);else livePanel()}
+    if(DIRECT){clearTimeout(liveT.h);liveT.h=setTimeout(liveLoop,5e3)}})}
+document.addEventListener('visibilitychange',liveLoop);
+function liveWx(){const W=LV.wetter||{},rr=(LV.regen||[])[0];tw.setWeather({cloud:(W.cloud_cover||0)/100,rain:Math.max(W.precipitation_60||0,rr&&!DIRECT?rr.mittel:0),wind:W.wind_speed_10||0,windDir:W.wind_direction_10||0})}
 function livePanel(){const W=LV.wetter||{},q=[];
   const stand=tBer(LV.stand,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
-  q.push(`<h3>Stand ${esc(stand)} Uhr</h3><p class="src" style="margin:0">Momentaufnahme der Quellen zu diesem Zeitpunkt, keine laufende Verbindung. Positionen der Fahrzeuge sind gemeldete Schätzwerte der BVG.</p>`);
+  const lz=LV.zeit||{},hms={hour:'2-digit',minute:'2-digit',second:'2-digit'};
+  if(DIRECT)q.push(`<h3>Laufend aktualisiert</h3><p class="src" style="margin:0">Fahrzeuge alle 30 s${lz.veh?' (zuletzt '+tBer(lz.veh,hms)+')':''}, Abfahrten jede Minute, aktuelles Wetter alle 10 Minuten. Vorhersage, Warnungen, Luft und Baustellen: Stand ${esc(stand)} Uhr. Positionen der Fahrzeuge sind gemeldete Schätzwerte der BVG; zwischen zwei Abfragen werden sie gleitend verschoben und hinken bis zu 30 s nach.</p>`);
+  else q.push(`<h3>Stand ${esc(stand)} Uhr</h3><p class="src" style="margin:0">Momentaufnahme der Quellen zu diesem Zeitpunkt, keine laufende Verbindung. Positionen der Fahrzeuge sind gemeldete Schätzwerte der BVG.</p>`);
   if(W.temperature!=null)q.push(`<h3>Wetter (DWD)</h3><p style="margin:0">${W.temperature.toFixed(1).replace('.',',')} °C, Bewölkung ${W.cloud_cover??'–'} %, ${W.precipitation_60>0?`Niederschlag ${String(W.precipitation_60).replace('.',',')} mm/h`:'trocken'}. Wind ${Math.round(W.wind_speed_10||0)} km/h aus ${DIRS[Math.round((W.wind_direction_10||0)/45)%8]}${W.wind_gust_speed_10?`, Böen ${Math.round(W.wind_gust_speed_10)} km/h`:''}.</p>`);
   const fc=(LV.vorhersage||[]).filter((_,i)=>i%3===0).slice(0,8);
   if(fc.length)q.push(`<div class="fc" aria-label="Vorhersage">${fc.map(f=>`<span>${tBer(f.t,{hour:'2-digit'})}<b>${Math.round(f.temp)}°</b>${f.wahrsch!=null?f.wahrsch+' %':''}</span>`).join('')}</div><p class="src" style="margin:2px 0 0">Temperatur und Regenwahrscheinlichkeit, alle 3 Stunden.</p>`);
   q.push(`<p class="src">${(LV.warnungen||[]).length?LV.warnungen.map(w=>`<b>${esc(w.titel||w.event||'Warnung')}</b> ${esc(w.text||'')}`).join('<br>'):'Keine amtliche Wetterwarnung des DWD für den Ort.'}</p>`);
   const A=LV.luft;if(A&&A.index!=null)q.push(`<h3>Luft</h3><p style="margin:0">Luftqualität ${esc(UBA[A.index]||'?')} (${Object.entries(A.komponenten||{}).map(([k,v])=>`${k} ${v.wert} µg/m³`).join(', ')}).</p><p class="src" style="margin:2px 0 0">${esc(A.station)}, ${esc(A.zeit)}</p>`);
-  const D=LV.abfahrten||{};if(Object.keys(D).length){q.push('<h3>Nächste U-Bahnen</h3><table>');for(const [st,l] of Object.entries(D)){q.push(`<tr><td colspan="3"><b>${esc(st)}</b></td></tr>`);for(const d of l.slice(0,4))q.push(`<tr><td>${tBer(d.zeit||d.plan)}</td><td>${esc(d.linie)} → ${esc((d.richtung||'').replace(/^(U |S\+U |S )/,''))}</td><td class="${d.ausfall||d.verspaetung>=3?'late':''}">${d.ausfall?'fällt aus':d.verspaetung?'+'+d.verspaetung+' min':''}</td></tr>`)}q.push('</table>')}
+  const D=LV.abfahrten||{};if(Object.keys(D).length){q.push('<h3>Nächste U-Bahnen</h3><table>');for(const [st,l] of Object.entries(D)){q.push(`<tr><td colspan="3"><b>${esc(st)}</b></td></tr>`);for(const d of l.slice(0,4))q.push(`<tr><td>${tBer(d.zeit||d.plan)}</td><td>${esc(d.linie)} → ${esc((d.richtung||'').replace(/^(U |S\+U |S )/,''))}</td><td class="${d.ausfall||d.verspaetung>=180?'late':''}">${d.ausfall?'fällt aus':Math.round((d.verspaetung||0)/60)>0?'+'+Math.round(d.verspaetung/60)+' min':''}</td></tr>`)}q.push('</table>')}
   const V=LV.verkehr||[];if(V.length)q.push(`<h3>Baustellen und Sperrungen (${V.length})</h3><p class="src" style="margin:0">So von der Verkehrsinformationszentrale gemeldet. ${(()=>{const n=V.filter(v=>{const m=(v.bis||'').match(/(\d+)\.(\d+)\.(\d+)/);return m&&new Date(+m[3],m[2]-1,+m[1]+1)<new Date(LV.stand)}).length;return n?n+' davon mit überschrittenem Enddatum; ob sie noch bestehen, ist offen.':''})()}</p><ul>${V.map((v,i)=>`<li><a href="#" data-v="${i}">${esc(v.strasse||'')}</a>: ${esc(v.art)}${v.abschnitt?', '+esc(v.abschnitt):''}. ${esc(v.text||'')}${v.bis?` <span class="src">bis ${esc(v.bis.split(' ')[0])}${(()=>{const m=v.bis.match(/(\d+)\.(\d+)\.(\d+)/);return m&&new Date(+m[3],m[2]-1,+m[1]+1)<new Date(LV.stand)?', Enddatum vorbei, aber weiter gemeldet':''})()}</span>`:''}</li>`).join('')}</ul>`);
-  q.push(`<p class="src">Fahrzeuge: ${(LV.fahrzeuge||[]).length} im Ausschnitt. Busse gelb, U7 blau und unter der Erde (Zuglänge schematisch 100 m). Quellen: DWD über Bright Sky, BVG über transport.rest (inoffizielle Schnittstelle), Verkehrsinformationszentrale Berlin, Umweltbundesamt.${(LV.fehler||[]).length?' Nicht erreichbar: '+esc(LV.fehler.join(', ')):''}</p>`);
+  q.push(`<p class="src">Fahrzeuge: ${(LV.fahrzeuge||[]).length} im Ausschnitt. Busse gelb, U7 blau und unter der Erde (Zuglänge schematisch 100 m). Quellen: DWD über Bright Sky, BVG über transport.rest (inoffizielle Schnittstelle), Verkehrsinformationszentrale Berlin, Umweltbundesamt.${(()=>{const NM={wetter:'Wetter',vorhersage:'Vorhersage',warnungen:'Warnungen',regen:'Regenradar',fahrzeuge:'Fahrzeuge',abfahrten:'Abfahrten',verkehr:'Baustellen',luft:'Luft',veh:'Fahrzeuge',dep:'Abfahrten',wx:'Wetter'};const f=[...new Set([...Object.keys(LV.fehler||{}).filter(k=>!(DIRECT&&['fahrzeuge','abfahrten','wetter'].includes(k))),...Object.keys(DIRECT&&LV.fehlerLive||{})].map(k=>NM[k]||k))];return f.length?' Nicht erreichbar: '+esc(f.join(', '))+'.':''})()}</p>`);
   $('live').innerHTML=q.join('')}
 function liveSet(on){liveOn=on;$('liveGo').setAttribute('aria-pressed',on);$('live').hidden=!on;
   if(!tw||!LV)return;
   vis('vz-l',on);vis('vz-p',on);tw.setLive(on);vMk.forEach(m=>m.getElement().style.display=on?'':'none');
-  if(on){if(ti>=0)tStop();setYear(YEARS[4]);const d=new Date(LV.stand),y0=Date.UTC(d.getUTCFullYear(),0,0);day=Math.floor((d-y0)/864e5);
-    const hb=+tBer(LV.stand,{hour:'numeric',hour12:false}),mb=+tBer(LV.stand,{minute:'numeric'});$('hour').value=Math.max(4,Math.min(22,hb+Math.round(mb/15)/4));
+  if(on){if(ti>=0)tStop();setYear(YEARS[4]);const ref=DIRECT?new Date().toISOString():LV.stand,d=new Date(ref),y0=Date.UTC(d.getUTCFullYear(),0,0);day=Math.floor((d-y0)/864e5);
+    const hb=+tBer(ref,{hour:'numeric',hour12:false}),mb=+tBer(ref,{minute:'numeric'});$('hour').value=Math.max(4,Math.min(22,hb+Math.round(mb/15)/4));
     document.querySelectorAll('#days button').forEach(b=>b.setAttribute('aria-pressed','false'));
-    const W=LV.wetter||{},rr=(LV.regen||[])[0];tw.setWeather({cloud:(W.cloud_cover||0)/100,rain:Math.max(W.precipitation_60||0,rr?rr.mittel:0),wind:W.wind_speed_10||0,windDir:W.wind_direction_10||0});
-    sunUpd();livePanel()}
-  else{tw.setWeather({cloud:0,rain:0,wind:0});sunUpd()}}
+    liveWx();sunUpd();livePanel();liveLoop()}
+  else{clearTimeout(liveT.h);tw.setWeather({cloud:0,rain:0,wind:0});sunUpd()}}
 function liveInit(){getJSON('live.json').then(j=>{LV=j;
   map.addSource('vz',{type:'geojson',data:liveGeo()});
   map.addLayer({id:'vz-l',type:'line',source:'vz',filter:['==',['geometry-type'],'LineString'],layout:{visibility:'none','line-cap':'round'},paint:{'line-color':'#b91c1c','line-width':5,'line-dasharray':[1.2,.8]}});

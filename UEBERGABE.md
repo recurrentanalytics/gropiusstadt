@@ -210,10 +210,7 @@ Danach die Ausgaben aus `full/out/` nach `app/` kopieren:
 
 ## 6. Nächste Schritte (Vorschlag, nach Nutzen sortiert)
 
-1. **Live-Daten automatisch erneuern.**
-   - Entweder geplante Aufgabe (stündlich oder seltener): `live_update.py` ausführen und `live.json` neu veröffentlichen.
-   - Oder die App selbst hosten, zum Beispiel GitHub Pages. Dann kann der Browser die APIs direkt abfragen. Bright Sky und transport.rest erlauben CORS; VIZ und UBA prüfen.
-   - Hosting würde auch echte Bewegung der Fahrzeuge erlauben: alle 20–30 s neu abfragen, dazwischen gleitend bewegen.
+1. ~~**Live-Daten automatisch erneuern.**~~ Erledigt, siehe Abschnitt 8. Offen: Das Artifact bleibt eine Momentaufnahme; es wird nicht automatisch neu veröffentlicht.
 2. **Fassaden-Mesh.**
    - Das Berliner 3D-Downloadportal war zweimal wegen Wartung nicht erreichbar. Wieder prüfen.
    - Lizenz den Nutzenden zeigen und fragen (Regel 6).
@@ -240,3 +237,14 @@ Danach die Ausgaben aus `full/out/` nach `app/` kopieren:
 - `liveOn`, `LV` und `vMk` sind in index.html mit `var` deklariert, weil `setYear` beim Start vor ihrer Definition läuft (TDZ-Fehler mit `let`).
 - Artifact-Hosting liefert keine `.bin`-Dateien aus. Binärdaten deshalb immer als base64 in JSON.
 - Beim Veröffentlichen: `publish_files` mit `base_version` der Live-Version. Nur geänderte Dateien senden; die übrigen bleiben erhalten.
+
+## 8. GitHub Pages und laufende Live-Daten (seit 10. Dezember 2026)
+
+- Adresse: https://recurrentanalytics.github.io/gropiusstadt/
+- Workflow `.github/workflows/pages.yml`: bei jedem Push auf `main`, alle 30 Minuten (Minute 7 und 37) und von Hand. Er führt `app/live_update.py` aus und veröffentlicht `app/` ohne die `.py`-Dateien. `live.json` wird dabei **nicht** committet; die Datei im Repo ist nur Rückfall für lokale Tests und das Artifact.
+- GitHub schaltet geplante Workflows ab, wenn im Repo 60 Tage lang nichts passiert. Dann unter Actions wieder aktivieren.
+- Im Browser (`index.html`, Block „Laufende Verbindung“): Ist die Live-Lage eingeschaltet, fragt die Seite direkt ab. Fahrzeuge alle 30 s (BVG-Radar), U-Bahn-Abfahrten jede Minute, aktuelles Wetter alle 10 Minuten (Bright Sky). Beide erlauben CORS. Bei verborgenem Tab ruht die Abfrage.
+- Scheitert die erste Abfrage ganz (wie im Artifact durch die CSP), bleibt `DIRECT=false` und die Seite zeigt wie bisher die Momentaufnahme.
+- Vorhersage, Warnungen, Regenradar, Luft und Baustellen kommen nur aus `live.json`. Gründe: UBA sendet keinen CORS-Header. Die VIZ-Datei ist 1,8 MB groß und wurde laut `Last-Modified` zuletzt am 2. Juli 2025 geändert; daher die abgelaufenen Enddaten.
+- Fahrzeuge gleiten linear von der zuletzt gezeigten zur neuen gemeldeten Position und hinken so bis zu 30 s nach. Die Seite sagt das. Die Radar-`frames` enthalten nur Haltestellenpaare, keine Zwischenpositionen. Während der Bewegung zeichnet `twin.js` nur etwa 8 Bilder pro Sekunde (`setVehicles(list, animate, ms)`; ab 5 s Dauer linear und gedrosselt).
+- Mitbehoben: `verspaetung` kommt in Sekunden, wurde aber als Minuten angezeigt. `fehler` ist ein Objekt und wurde als Liste behandelt, deshalb erschien „Nicht erreichbar“ nie.
