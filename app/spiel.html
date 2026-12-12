@@ -101,7 +101,7 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
 #cats button:hover{background:var(--panel2);color:var(--ink)}
 #cats button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111)}#cats button[aria-pressed=true] .ic{color:inherit}
 #toolRow{display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 8px 4px}#toolRow:has(#toolInfo:empty){display:none}
-#toolInfo{font-size:12px;color:var(--mute);text-align:center;max-width:600px;line-height:1.45}
+#toolInfo{font-size:12px;color:var(--mute);text-align:center;max-width:500px;line-height:1.45}
 #tools{display:flex;gap:6px;padding:6px;overflow-x:auto;max-width:100%}
 #tools button{border:1px solid var(--rule);background:var(--panel2);border-radius:12px;padding:8px 11px 8px 8px;text-align:left;display:grid;grid-template-columns:32px 1fr;column-gap:9px;align-items:center;min-width:168px;max-width:220px;transition:border-color .15s,transform .15s}
 #tools button:hover{border-color:var(--mute);transform:translateY(-1px)}
@@ -142,6 +142,23 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
 #navHelp dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}#navHelp dt{font-weight:600}#navHelp dd{margin:0;color:var(--mute);line-height:1.5}
 #vign{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(20,16,10,.28) 100%)}
 @media (max-width:900px){#nav{right:10px;top:auto;bottom:130px;transform:none}#navHelp{right:56px;left:10px;width:auto;top:auto;bottom:130px;transform:none}}
+
+/* Aufgeräumt: Leisten nur bei Bedarf */
+body:not(.pc) #side{display:none!important}#pTog{display:inline-flex!important;align-items:center;gap:5px;padding:6px 10px;border-radius:99px;font-weight:600;font-size:12.5px}#pTog .ic{width:16px;height:16px}
+body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}
+.kv small i{font-style:normal;margin-left:4px;font-weight:600}
+#viewBox.vnorm #legend{display:none}
+#nav{right:10px!important;top:auto!important;bottom:34px!important;transform:none!important;flex-direction:row!important;padding:4px!important}
+#nav .nsep{width:1px!important;height:24px!important;margin:0 3px!important}
+#nav button.pv{width:42px}
+#navHelp{right:10px!important;top:auto!important;bottom:92px!important;transform:none!important}
+#side{max-height:calc(100vh - var(--topH,58px) - 96px)!important}
+.lbl{pointer-events:none;white-space:nowrap;font:600 12px/1 Inter,system-ui,sans-serif;color:#fff;letter-spacing:.02em;text-shadow:0 0 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.55)}
+.lbl.st{display:none;font-size:11.5px}.lz1 .lbl.st.k1{display:block}.lz2 .lbl.st.k2{display:block}.lz1 .lbl.st.k1{font-size:12.5px}
+.lbl.ort{font:600 21px/1 Jost,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:rgba(255,255,255,.88);text-align:center}.lbl.ort small{display:block;font:600 10px Inter;letter-spacing:.1em;margin-top:4px}
+.lz3 .lbl.ort{display:none}.nolbl .lbl{display:none!important}
+@media (max-width:1250px){#nav button.pv small{display:none}#nav button.pv{height:36px;width:36px}}
+@media (max-width:900px){#nav{bottom:118px!important}body.pc #nav{display:none!important}#navHelp{left:10px;bottom:170px!important}}
 /* Hinweise */
 #tip{position:fixed;pointer-events:none;background:rgba(18,20,26,.94);color:#fff;font-size:12px;line-height:1.4;padding:6px 9px;border-radius:8px;z-index:9;max-width:280px;box-shadow:0 6px 18px rgba(0,0,0,.25)}#tip .bad{color:#ff9a8f}#tip b{font-weight:600}
 #toast{position:fixed;top:calc(var(--topH,58px) + 24px);left:50%;transform:translate(-50%,-8px);background:rgba(18,20,26,.94);color:#fff;padding:9px 16px;border-radius:12px;font-size:13px;line-height:1.4;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;max-width:min(520px,calc(100vw - 40px));text-align:center;z-index:8;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -157,7 +174,6 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
  #side{top:auto;bottom:118px;width:auto;left:10px;max-height:52vh}#pTog{display:inline-block}body:not(.pc) #side{display:none}#sel{top:auto;bottom:118px}
  #cats button{min-width:58px;padding:5px 6px;font-size:10.5px}#toolInfo{display:none}#toolRow:not(:has(#toolOpts:not([hidden]))){display:none}
  #viewBox{bottom:auto;top:118px;width:auto;max-width:calc(100vw - 20px)}#viewBox:not([open]){width:auto}body.pc #viewBox{display:none}}
-@media (min-width:901px){body.pc #side{display:none}body.pc #nav{right:10px}body.pc #navHelp{right:66px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -174,15 +190,14 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
  <div id="speed" role="group" aria-label="Geschwindigkeit"><button type="button" data-s="0" title="Pause (Leertaste)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></svg></button><button type="button" data-s="1" title="Normal (Taste 1)" aria-label="Normal"><svg viewBox="0 0 24 24"><path class="f" d="M8 5l11 7-11 7z"/></svg></button><button type="button" data-s="2" title="Schnell (Taste 2)" aria-label="Schnell"><svg viewBox="0 0 24 24"><path class="f" d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg></button><button type="button" data-s="3" title="Sehr schnell (Taste 3)" aria-label="Sehr schnell"><svg viewBox="0 0 24 24"><path class="f" d="M1 6l7.5 6L1 18zM8.5 6l7.5 6-7.5 6zM16 6l7.5 6-7.5 6z"/></svg></button></div></div>
  <div class="kpis">
  <div class="kv"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 4.5a3 3 0 0 1 0 6M18 14c2 .6 3.5 2.8 3.5 6"/></svg><span><small>Einwohner</small><b id="pop" class="num">0</b></span></div>
- <div class="kv hideS"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg><span><small>Arbeitsplätze</small><b id="jobs" class="num">0</b></span></div>
- <div class="kv"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg><span><small>Kasse</small><b id="money" class="num">–</b></span></div>
- <div class="kv hideS"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span><small>Bilanz im Monat</small><b id="bal" class="num">–</b></span></div></div>
+ 
+ <div class="kv"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg><span><small>Kasse <i id="bal" class="num">–</i></small><b id="money" class="num">–</b></span></div></div>
  <div id="dem" title="Nachfrage: Balken nach rechts heißt, es wird gebaut; nach links, es steht leer">
   <div class="dr"><span>Wohnen</span><div class="bar"><i id="dR"></i></div></div>
   <div class="dr"><span>Läden</span><div class="bar"><i id="dC"></i></div></div>
   <div class="dr"><span>Büros</span><div class="bar"><i id="dO"></i></div></div></div>
  <button id="goalChip" type="button" title="Ziel und Fortschritt">Ziel</button>
- <button id="pTog" class="btn" type="button" aria-label="Stadt-Leiste ein- und ausblenden">Stadt</button>
+ <button id="pTog" class="btn" type="button" aria-label="Stadt-Leiste ein- und ausblenden" title="Stadt: Haushalt, Bewohner, Meldungen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Stadt</span></button>
 </header>
 
 <aside id="side" class="glass" aria-label="Stadt">
@@ -191,6 +206,7 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
  <section data-pane="stadt">
  <h2>Ziel</h2>
  <div id="goal"></div>
+ <div class="grid2" style="margin-top:10px"><span>Arbeitsplätze</span><b id="jobs" class="num">0</b></div>
  <h2>Haushalt im Monat</h2>
  <div id="budget" class="grid2"></div>
  <label style="display:block;margin-top:8px;font-size:13px">Steuersatz <b id="taxL">10 %</b><input id="tax" type="range" min="5" max="16" step="1" value="10"></label>
@@ -233,12 +249,13 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
   <p>Das Luftbild von 1959 deckt das Spielfeld nicht ganz ab. Die Ränder im Norden und Süden (jenseits der gestrichelten Linie) zeigen deshalb das Luftbild von 1969: Dort sind schon Häuser und Baustellen zu sehen, auch der Gropiusstadt, die es 1960 noch nicht gab. Gesperrt sind im Spiel trotzdem nur die Häuser, die 1959 schon standen.</p>
   <p>Die Häuser von 1959 sind die Grundrisse aus ALKIS (heutiger Stand), hochgezogen auf ihre Geschosszahl, ohne echte Fassaden. Welche 1959 schon standen, ist teils belegt (Baujahr bis 1959 aus Luftbild-Datierung oder Denkmalliste), meist aber aus dem Luftbild von 1959 geschätzt: Wo das Baujahr unsicher ist, zählt ein kleines oder niedriges Haus als Bestand, wenn das Luftbild an der Stelle Bebauung zeigt. Häuser, die damals standen und später abgerissen wurden, fehlen, weil ALKIS sie nicht mehr kennt.</p>
   <p>Echt sind die Luftbilder von 1959 und 1969, die Grundrisse der Häuser, die Umrisse in der Ansicht „Echte Bebauung“ samt ihren Baujahr-Zeiträumen und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
+  <p>Straßennamen stehen nur an Straßen, an denen mindestens zwei Häuser mit belegtem Baujahr bis 1959 stehen; so ist gesichert, dass es die Straße damals gab. Es sind die heutigen Namen aus dem Berliner Straßennetz (Detailnetz), 1959 können manche anders geheißen haben. Ortsteile (Britz, Buckow, Rudow) mit heutigen Grenzen aus ALKIS; die Gropiusstadt ist nicht beschriftet, weil es sie 1960 noch nicht gab. Ein- und ausschalten im Feld „Ansicht“.</p>
   <p>Alles andere ist Spiel: Aufgaben, Stufen, Ereignisse, Haushalte und Lebensphasen, Kosten, Steuern, Nachfrage, Bauformen, Zufriedenheit und Verkehr sind ausgedacht und sagen nichts über die echte Planung der Gropiusstadt. Die echte Bebauung zeigt die Karte.</p></details>
   </section>
  </div>
  <div class="foot"><button id="slotsBtn" class="btn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7"/></svg>Spielstände</button><button id="shareBtn" class="btn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>Link teilen</button><button id="newGame" class="btn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Neues Spiel</button></div>
 </aside>
-<details id="viewBox" class="glass" open><summary><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Ansicht: <b id="viewName">Normal</b></summary>
+<details id="viewBox" class="glass vnorm"><summary><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Ansicht: <b id="viewName">Normal</b></summary>
  <div id="views"></div>
  <div id="legend"><span><i style="background:#80c878"></i>Häuser</span><span><i style="background:#28965a"></i>Großsiedlung</span><span><i style="background:#4682f0"></i>Läden</span><span><i style="background:#28b4c8"></i>Büros</span><span><i style="background:#3c3c46"></i>DDR</span></div>
 </details>
@@ -256,23 +273,17 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
  <button type="button" class="pv" data-n="iso" aria-pressed="false" title="Isometrisch: fast parallel, über Eck"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg><small>Iso</small></button>
  <button type="button" class="pv" data-n="nah" aria-pressed="false" title="Nah: flach über der Straße"><svg class="ic" viewBox="0 0 24 24"><path d="M2 20 9 9l4 6 3-4 6 9z"/><circle cx="17" cy="6" r="2"/></svg><small>Nah</small></button>
  <i class="nsep"></i>
- <button type="button" data-n="zi" title="Hineinzoomen (Mausrad)" aria-label="Hineinzoomen"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
- <button type="button" data-n="zo" title="Herauszoomen (Mausrad)" aria-label="Herauszoomen"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
- <i class="nsep"></i>
  <button type="button" data-n="rl" title="Nach links drehen (Q, gedrückt halten)" aria-label="Nach links drehen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg></button>
  <button type="button" data-n="nn" title="Gerade ausrichten (am Spielfeld)" aria-label="Gerade ausrichten"><svg class="ic cmp" viewBox="0 0 24 24"><path d="M12 3l4 9h-8z" fill="#d6463a" stroke="#d6463a"/><path d="M12 21l-4-9h8z"/></svg></button>
  <button type="button" data-n="rr" title="Nach rechts drehen (E, gedrückt halten)" aria-label="Nach rechts drehen"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg></button>
- <i class="nsep"></i>
- <button type="button" data-n="tu" title="Steiler kippen (T, gedrückt halten)" aria-label="Steiler kippen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 18h16M7 18l5-12 5 12M12 3v3"/></svg></button>
- <button type="button" data-n="td" title="Flacher, Draufsicht (G, gedrückt halten)" aria-label="Flacher"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9h16v8H4zM12 3v3M9 6l3 3 3-3"/></svg></button>
  <i class="nsep"></i>
  <button type="button" data-n="hh" title="Steuerung" aria-label="Steuerung anzeigen"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg></button>
 </div>
 <div id="navHelp" class="glass" hidden><button type="button" class="x" data-close aria-label="Schließen">×</button><h3>Steuerung</h3>
  <dl><dt>Verschieben</dt><dd>linke Maustaste ziehen · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder Pfeiltasten halten · mittlere Maustaste (auch mit Werkzeug)</dd>
- <dt>Zoomen</dt><dd>Mausrad (zur Maus hin) · <b>+</b>/<b>−</b> rechts</dd>
+ <dt>Zoomen</dt><dd>Mausrad (zur Maus hin)</dd>
  <dt>Drehen</dt><dd>rechte Maustaste ziehen (seitlich) · <kbd>Q</kbd><kbd>E</kbd> halten</dd>
- <dt>Blickwinkel</dt><dd>Knöpfe rechts: Plan, Vogel, Iso, Nah</dd>
+ <dt>Blickwinkel</dt><dd>Knöpfe unten rechts: Plan, Vogel, Iso, Nah</dd>
  <dt>Kippen</dt><dd>rechte Maustaste ziehen (hoch/runter) · <kbd>T</kbd><kbd>G</kbd> halten</dd>
  <dt>Schneller</dt><dd><kbd>Umschalt</kbd> dazu halten</dd>
  <dt>Bauen</dt><dd>Werkzeug unten wählen, ziehen oder klicken · <kbd>Esc</kbd> beendet</dd>

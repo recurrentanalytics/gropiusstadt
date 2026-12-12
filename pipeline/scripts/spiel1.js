@@ -7,7 +7,7 @@ const URL=process.env.URL||'http://localhost:8766/spiel.html',OUT=process.argv[2
  await p.waitForFunction(()=>!document.getElementById('load'),{timeout:60000});
  const dlgShown=await p.evaluate(()=>!document.getElementById('dlg').hidden);console.log('Aufgabenwahl sichtbar:',dlgShown);if(!dlgShown)errs.push('Aufgabenwahl fehlt');
  await p.screenshot({path:OUT+'/spiel_0.png'});
- await p.click('[data-sc=frei]');
+ await p.click('[data-sc=frei]');await p.evaluate(()=>GS.panels(true));
  const r=await p.evaluate(()=>{const G=window.GS,B=G.blocked,W=296,H=224;
   // freie Spalte suchen, die vom Nordrand 120 Felder weit frei ist
   let col=-1;for(let i=100;i<200&&col<0;i++){let ok=true;for(let j=H-1;j>H-130;j--)if(B[j*W+i]){ok=false;break}if(ok)col=i}
