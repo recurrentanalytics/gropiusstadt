@@ -4,36 +4,9 @@
 'use strict';
 (function(){
 const $=id=>document.getElementById(id);
-const CS=10,GW=296,GH=224,N=GW*GH;            // Feldgröße m, Rastergröße
+const {CS,GW,GH,N,ROAD,ZONE,FORM,SERV,HT,HW,MIX,START_M,KID,idx,inG,kidsOf,persons,unitsOf,hhN,sr,cellsOf,bHeight,capOf,demand,coverage,stationLive,heights,factors,fitFor,hhMonth,shade,jam,roadOK}=SIM;// Regeln und Rechnung: spiel-sim.js
 const T3=window.THREE;
 // ---------- Spielregeln ----------
-const ROAD={1:{n:'Straße',k:40e3,u:150,cap:1,col:0x5b5e66},2:{n:'Hauptstraße',k:90e3,u:300,cap:2.4,col:0x3c3f46}};
-const ZONE={1:{n:'Wohnen: Häuser',col:[128,200,120]},2:{n:'Wohnen: Großsiedlung',col:[40,150,90]},3:{n:'Läden',col:[70,130,240]},4:{n:'Büros',col:[40,180,200]}};
-// Bauformen je Zone und Stufe: Grundstück (Felder entlang × quer zur Straße), Gebäude (m), Geschosse
-const FORM={
- 1:[{lw:2,ld:2,bw:10,bd:12,g:2,n:'Einfamilienhaus'},{lw:2,ld:2,bw:16,bd:12,g:2,n:'Doppelhaus'},{lw:2,ld:2,bw:18,bd:12,g:3,n:'Reihenhausgruppe'}],
- 2:[{lw:4,ld:4,bw:36,bd:12,g:5,n:'Zeilenbau'},{lw:4,ld:4,bw:38,bd:14,g:11,n:'Hochhausscheibe'},{lw:4,ld:4,bw:22,bd:22,g:18,n:'Punkthochhaus'}],
- 3:[{lw:2,ld:2,bw:16,bd:16,g:1,n:'Laden'},{lw:2,ld:2,bw:18,bd:18,g:2,n:'Ladenzeile'},{lw:2,ld:2,bw:18,bd:18,g:4,n:'Geschäftshaus'}],
- 4:[{lw:2,ld:2,bw:16,bd:16,g:4,n:'Bürohaus'},{lw:2,ld:2,bw:18,bd:18,g:8,n:'Bürohaus'},{lw:2,ld:2,bw:18,bd:18,g:14,n:'Büroturm'}]};
-const SERV={
- schule:{n:'Schule',w:5,d:4,bw:44,bd:30,g:3,k:6e6,u:30e3,r:800,cap:900,col:0xd9b44a},
- kita:{n:'Kita',w:2,d:2,bw:16,bd:14,g:1,k:1.2e6,u:8e3,r:400,cap:120,col:0xe8a0b8},
- park:{n:'Park',w:3,d:3,bw:28,bd:28,g:0,k:0.8e6,u:4e3,r:350,col:0x4f9a4a},
- heiz:{n:'Heizwerk',w:4,d:3,bw:30,bd:22,g:3,k:12e6,u:60e3,r:1300,col:0x6b6f78},
- feuer:{n:'Feuerwache',w:3,d:2,bw:26,bd:16,g:2,k:3e6,u:25e3,r:1100,col:0xb8463c},
- bahnhof:{n:'U-Bahnhof',w:3,d:1,bw:28,bd:8,g:1,k:4e6,u:20e3,r:600,col:0x1f5aa6,metro:1}};
-// ---------- Haushalte (Spielregeln, nicht historisch) ----------
-// Eine Gruppe g=[Art, Anzahl Haushalte, Monate in der Lebensphase]. Arten: 0 allein, 1 Paar, 2 Familie, 3 Ältere.
-const HT=[{n:'Allein',p:1},{n:'Paar',p:2},{n:'Familie',p:2},{n:'Ältere',p:1.6}];
-// Gewichte je Art auf die Standortfaktoren (fehlt ein Eintrag: 1). Bewertet wird der Ort, nicht die Menschen.
-const HW=[{Schule:0,Kita:0,'U-Bahn':1.5,Läden:1.1,Park:.7,Lärm:.8},{Schule:.3,Kita:.4,'U-Bahn':1.2},{Schule:1.6,Kita:1.6,Park:1.3,'U-Bahn':.8,Lärm:1.2},{Schule:0,Kita:0,Läden:1.6,Park:1.2,Lärm:1.4,Feuerwache:1.3}];
-const MIX={1:[.05,.25,.55,.15],2:[.15,.25,.45,.15]},START_M=[60,72,96,120];
-const KID=[[1,.9],[4,.9]];// Kinder kommen im 1. und 4. Jahr der Familienphase, je 0,9 im Mittel
-function kidsOf(y){const r={baby:0,kita:0,schule:0,jung:0};for(const[o,w]of KID){const a=y-o;if(a<0||a>=20)continue;r[a<1?'baby':a<6?'kita':a<16?'schule':'jung']+=w}return r}
-function persons(g){if(g[0]!==2)return HT[g[0]].p*g[1];const k=kidsOf(g[2]/12);return(2+k.baby+k.kita+k.schule+k.jung)*g[1]}
-function unitsOf(b){if(b.s||b.z>2)return 0;if(b.z===1)return[1,2,4][b.lvl];const f=FORM[2][b.lvl];return Math.round(f.bw*f.bd*f.g*.75/70)}
-const hhN=b=>(b.hh||[]).reduce((a,g)=>a+g[1],0);
-const sr=x=>Math.floor(x)+(Math.random()<x%1?1:0);// zufällig gerundet
 const TREE_K=1500,METRO_K=200e3,METRO_U=900,TAXBASE={res:25,shop:40,office:55};// DM je Person/Arbeitsplatz und Monat bei 10 %
 const START_MONEY=60e6,DAY_MS=[0,220,90,35];
 // ---------- Zustand ----------
@@ -44,7 +17,7 @@ const blocked=new Uint8Array(N); // 1 Bestand 1959, 2 jenseits der Landesgrenze
 const conn=new Uint8Array(N),mconn=new Uint8Array(N),cov={schule:new Uint8Array(N),kita:new Uint8Array(N),park:new Uint8Array(N),heiz:new Uint8Array(N),feuer:new Uint8Array(N),bahnhof:new Uint8Array(N),laden:new Uint8Array(N),baum:new Uint8Array(N)};
 const traffic=new Float32Array(N),hmap=new Float32Array(N),noise=new Uint8Array(N),cellTan=new Float32Array(N);
 let speed=1,tool=null,view='normal',sel=null,dirty={roads:1,blds:1,zones:1,cov:1,conn:1},stat={};
-const idx=(i,j)=>j*GW+i,inG=(i,j)=>i>=0&&j>=0&&i<GW&&j<GH;
+SIM.use({get S(){return S},get stat(){return stat},cov,noise,hmap,traffic,conn,mconn});// Hauptthread: Kern liest den aktuellen Zustand über Getter
 // ---------- Geometrie: Raster <-> Karte ----------
 let map,G2L,L2G,rot=0,toL,toLL,origin,MS;
 function setupFrame(F){origin=F.origin;const o=maplibregl.MercatorCoordinate.fromLngLat(origin,0);MS=1/o.meterInMercatorCoordinateUnits();
@@ -131,7 +104,6 @@ const money=n=>(n/1e6).toLocaleString('de-DE',{maximumFractionDigits:1})+' Mio. 
 function pay(k){if(S.money-k< -20e6){toast('Nicht genug Geld. Kreditrahmen ausgeschöpft.');return false}S.money-=k;return true}
 function clearCell(k){const b=S.bld[k];if(b)removeB(b)}
 function removeB(id){const b=S.B.find(x=>x.id===id);if(!b)return;for(const k of cellsOf(b))S.bld[k]=0;S.B.splice(S.B.indexOf(b),1);if(sel===b)select(null);dirty.blds=dirty.cov=dirty.zones=1}
-function cellsOf(b){const a=[];for(let j=b.j;j<b.j+b.h;j++)for(let i=b.i;i<b.i+b.w;i++)a.push(idx(i,j));return a}
 function lineCells(a,b){// gerade oder als L (zuerst längere Achse)
  const out=[];const[i0,j0]=a,[i1,j1]=b;const horizFirst=Math.abs(i1-i0)>=Math.abs(j1-j0);
  const si=Math.sign(i1-i0),sj=Math.sign(j1-j0);let i=i0,j=j0;out.push([i,j]);
@@ -186,13 +158,6 @@ function apply(t,a,b,c){if(!t||!unlocked(t.id)){toast('Noch nicht freigeschaltet
  sound()}
 function addB(b){b.id=S.nextId++;b.age=0;b.bt=b.bt||0;b.occ=b.occ||0;b.lvl=b.lvl||0;b.happy=50;b.bad=0;S.B.push(b);for(const k of cellsOf(b))S.bld[k]=b.id;dirty.blds=dirty.cov=dirty.zones=1;return b}
 // ---------- Wachstum ----------
-function demand(){const pop=stat.pop||0,work=pop*.5,jobsL=stat.jobsShop||0,jobsO=stat.jobsOffice||0,tax=S.tax;
- const tf=1-(tax-10)*.08;
- // Wohnungsnot in West-Berlin als Grundnachfrage; Arbeitsplätze außerhalb des Spielfelds sind reichlich (Pendler)
- const R=Math.max(-1,Math.min(1,(.85-pop/90000)*tf+ (stat.unhappy>.3?-.4:0)));
- const C=Math.max(-1,Math.min(1,((pop*.07-jobsL)/Math.max(60,pop*.07))*tf));
- const O=Math.max(-1,Math.min(1,((work*.18-jobsO)/Math.max(80,work*.18))*tf));
- const e=S.ev&&S.ev.id;return{1:Math.min(1,R+(e==='zuzug'?.35:0)),2:Math.min(1,R+(e==='zuzug'?.35:0)),3:C,4:Math.min(1,O+(e==='konjunktur'?.35:0))}}
 let cand=[];
 function rebuildCand(){cand=[];for(let k=0;k<N;k++)if(S.zone[k]&&!S.bld[k]&&!blocked[k])cand.push(k)}
 function roadSide(i,j){// Richtung zur angrenzenden, angebundenen Straße
@@ -207,9 +172,6 @@ function lotAngle(i,j,ax){// Drehung des Gebäudes nach der Richtung der angrenz
  let a=cellTan[idx(i,j)]-(ax===1?Math.PI/2:0);while(a>Math.PI/2)a-=Math.PI;while(a<-Math.PI/2)a+=Math.PI;return Math.abs(a)<.21?0:a}
 function growthF(){return S.ev&&S.ev.id==='winter'?.4:1}
 // Kapazität eines Gebäudes
-function capOf(b){if(b.s){const s=SERV[b.s];return{res:0,jobs:Math.round(s.bw*s.bd*Math.max(1,s.g)/60)}}const f=FORM[b.z][b.lvl],fl=f.bw*f.bd*f.g;
- if(b.z<=2)return{res:Math.round(unitsOf(b)*3.6),jobs:0};return{res:0,jobs:Math.round(fl/(b.z===3?45:25))}}
-const bHeight=b=>b.s?(SERV[b.s].g?SERV[b.s].g*3.6+1:.6):FORM[b.z][b.lvl].g*3+1;
 // ---------- Netze und Reichweiten ----------
 function connectivity(){conn.fill(0);const q=[];
  for(let i=0;i<GW;i++)for(const j of[0,GH-1])if(S.road[idx(i,j)]&&!conn[idx(i,j)]){conn[idx(i,j)]=1;q.push(idx(i,j))}
@@ -217,67 +179,27 @@ function connectivity(){conn.fill(0);const q=[];
  bfs(q,conn,S.road);mconn.fill(0);const m=[];for(let i=0;i<GW;i++)if(S.metro[idx(i,GH-1)]){mconn[idx(i,GH-1)]=1;m.push(idx(i,GH-1))}// U-Bahn-Anschluss nur am Nordrand (Richtung Innenstadt)
  bfs(m,mconn,S.metro)}
 function bfs(q,mark,grid){while(q.length){const k=q.pop(),i=k%GW,j=(k/GW)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const ii=i+a,jj=j+b;if(!inG(ii,jj))continue;const kk=idx(ii,jj);if(grid[kk]&&!mark[kk]){mark[kk]=1;q.push(kk)}}}}
-function coverage(){for(const c of Object.values(cov))c.fill(0);
- const stamp=(arr,b,r)=>{const ci=b.i+b.w/2,cj=b.j+b.h/2,R=r/CS;for(let j=Math.max(0,Math.floor(cj-R));j<Math.min(GH,Math.ceil(cj+R));j++)for(let i=Math.max(0,Math.floor(ci-R));i<Math.min(GW,Math.ceil(ci+R));i++){const d=Math.hypot(i+.5-ci,j+.5-cj)/R;if(d<1){const v=Math.round(255*(1-d*d*.6));const k=idx(i,j);if(v>arr[k])arr[k]=v}}};
- for(const b of S.B){if(b.s){const s=SERV[b.s];if(b.bt>0||b.s==='bahnhof'&&!stationLive(b)||b.s==='heiz'&&S.ev&&S.ev.id==='heiz')continue;stamp(cov[b.s],b,s.r)}else if(b.z===3&&b.occ>0)stamp(cov.laden,b,500)}
- for(const t of S.trees){const ci=t[0],cj=t[1];for(let j=Math.max(0,Math.floor(cj-8));j<Math.min(GH,Math.ceil(cj+8));j++)for(let i=Math.max(0,Math.floor(ci-8));i<Math.min(GW,Math.ceil(ci+8));i++){const d=Math.hypot(i+.5-ci,j+.5-cj)/8;if(d<1){const k=idx(i,j);cov.baum[k]=Math.min(255,cov.baum[k]+Math.round(14*(1-d)))}}}
- noise.fill(0);for(let k=0;k<N;k++)if(S.road[k]===2){const i=k%GW,j=(k/GW)|0;for(let dj=-3;dj<=3;dj++)for(let di=-3;di<=3;di++){const ii=i+di,jj=j+dj;if(inG(ii,jj)){const v=255-Math.max(Math.abs(di),Math.abs(dj))*70;const kk=idx(ii,jj);if(v>noise[kk])noise[kk]=v}}}}
-function stationLive(b){for(const k of cellsOf(b))if(mconn[k])return true;return false}
-function heights(){hmap.fill(0);for(const b of S.B){const h=bHeight(b);for(const k of cellsOf(b))hmap[k]=h}}
 // ---------- Zufriedenheit ----------
-function factors(b){const ks=cellsOf(b);const avg=a=>{let s=0;for(const k of ks)s+=a[k];return s/ks.length/255};
- const f={};
- if(b.z<=2){const sR=stat.seatR==null?1:stat.seatR,kR=stat.kitaR==null?1:stat.kitaR;f.Schule=avg(cov.schule)*16*sR;f.Kita=avg(cov.kita)*8*kR;f.Park=avg(cov.park)*12;f.Läden=avg(cov.laden)*12;f['U-Bahn']=avg(cov.bahnhof)*(b.z===2?16:8);f.Feuerwache=avg(cov.feuer)*6;
-  f.Fernwärme=b.z===2?(avg(cov.heiz)>.05?10:-14):avg(cov.heiz)*4;f.Bäume=avg(cov.baum)*8;f.Lärm=-avg(noise)*12*(1-.4*avg(cov.baum));f.Verschattung=-shade(b)*18}
- else{f.Kundschaft=Math.min(1,(stat.pop||0)/4000)*14;f['U-Bahn']=avg(cov.bahnhof)*12;f.Feuerwache=avg(cov.feuer)*6;f.Verkehr=-Math.min(1,jam(b))*14;f.Park=avg(cov.park)*4}
- f.Steuern=-(S.tax-10)*2.5;
- if(!roadOK(b))f['Keine Straße']=-40;return f}
-function fitFor(f,t){let h=50;for(const k in f){const w=HW[t][k];h+=f[k]*(w===undefined?1:w)}return Math.max(0,Math.min(100,Math.round(h)))}
-function hhMonth(b,f,dz,ok){// Lebenslauf, Auszug, Zuzug für ein Wohnhaus; liefert Kinderzahlen
- const U=unitsOf(b);b.hh=b.hh||[];let H=b.hh;const fit=HT.map((_,t)=>fitFor(f,t));const neu=[];
- for(const g of H){g[2]++;const t=g[0],m=g[2];
-  if(t===0){const c=Math.min(g[1],sr(g[1]*.012));if(c){g[1]-=c;neu.push([1,c,0])}}
-  else if(t===1){if(m<120){const c=Math.min(g[1],sr(g[1]*.015));if(c){g[1]-=c;neu.push([2,c,0])}}else if(m>=480){g[0]=3;g[2]=0}}
-  else if(t===2){if(m===252||m===288)S.out+=.9*g[1];if(m>=288){g[0]=1;g[2]=360}}
-  else{const c=Math.min(g[1],sr(g[1]*.005));g[1]-=c}
-  // Wegzug, wenn der Ort für diese Art nicht passt
-  const ft=fit[g[0]],p=!ok?.2:ft<30?.05:ft<45?.012:.002,c=Math.min(g[1],sr(g[1]*p));g[1]-=c;S.moved+=c}
- H.push(...neu);
- // Zuzug: zuerst ausziehende Kinder aus der Siedlung, dann von außen nach Art des Hauses und wie gut der Ort passt
- let free=U-hhN(b);
- if(ok&&dz>0&&free>0){let a=Math.min(free,Math.max(1,sr(U*.15*dz)));const take=Math.min(a,Math.floor(S.out));if(take){H.push([0,take,0]);S.out-=take;a-=take}
-  const w=MIX[b.z].map((x,t)=>x*Math.pow(fit[t]/50,2)),ws=w.reduce((x,y)=>x+y,0)||1,cnt=[0,0,0,0];
-  for(let n=0;n<a;n++){let r=Math.random()*ws,t=0;while(t<3&&(r-=w[t])>0)t++;cnt[t]++}
-  cnt.forEach((c,t)=>{if(c)H.push([t,c,Math.floor(Math.random()*START_M[t])])})}
- // zusammenfassen und überzählige Haushalte (nach Abstieg) ausziehen lassen
- H=H.filter(g=>g[1]>0).sort((x,y)=>x[0]-y[0]||x[2]-y[2]);const M=[];for(const g of H){const l=M[M.length-1];if(l&&l[0]===g[0]&&Math.abs(l[2]-g[2])<6)l[1]+=g[1];else M.push(g)}
- let over=M.reduce((x,g)=>x+g[1],0)-U;while(over>0&&M.length){const g=M[(Math.random()*M.length)|0];g[1]--;over--;if(!g[1])M.splice(M.indexOf(g),1)}
- b.hh=M;let pp=0,hs=0,hn=0;const k={baby:0,kita:0,schule:0,jung:0};
- for(const g of M){pp+=persons(g);hs+=fit[g[0]]*g[1];hn+=g[1];if(g[0]===2){const q=kidsOf(g[2]/12);for(const x in k)k[x]+=q[x]*g[1]}}
- b.occ=Math.round(pp);b.happy=hn?Math.round(hs/hn):Math.round(MIX[b.z].reduce((x,v,t)=>x+v*fit[t],0));b.fit=fit;return k}
-function shade(b){// Licht und Luft: Anteil der Felder südlich, deren Bebauung über einen 22°-Winkel ragt (Erdgeschoss)
- const t=Math.tan(22*Math.PI/180);let n=0,s=0;for(let i=b.i;i<b.i+b.w;i++){n++;for(let d=1;d<=10;d++){const j=b.j-d;if(j<0)break;const h=hmap[idx(i,j)];if(h>(d-.5)*CS*t+1.5){s++;break}}}return n?s/n:0}
-function jam(b){let m=0;for(const[di,dj]of[[0,-1],[0,1],[-1,0],[1,0]])for(const k of cellsOf(b)){const i=k%GW+di,j=((k/GW)|0)+dj;if(inG(i,j)){const kk=idx(i,j);if(S.road[kk])m=Math.max(m,traffic[kk]/(30*ROAD[S.road[kk]].cap))}}return m}
-function roadOK(b){for(let j=b.j-1;j<=b.j+b.h;j++)for(let i=b.i-1;i<=b.i+b.w;i++){if(!inG(i,j))continue;const ins=i>=b.i&&i<b.i+b.w&&j>=b.j&&j<b.j+b.h;if(!ins&&S.road[idx(i,j)]&&conn[idx(i,j)])return true}return false}
 // ---------- Monat ----------
-function month(){let pop=0,jobsShop=0,jobsOffice=0,cap=0,unh=0,resB=0,kids=0;
- const D=demand();heights();
- let hsum=0,hw=0,shaded=0,resN=0,reach=0,parkR=0;
- const HHc=[0,0,0,0],K={baby:0,kita:0,schule:0,jung:0};S.moved=0;
- for(const b of S.B){b.age++;const c=capOf(b);
-  if(!b.s&&b.bt<=0){const f=factors(b);const capN=c.res||c.jobs,z=b.z,dz=D[z];
-   if(z<=2){const q=hhMonth(b,f,dz,roadOK(b));for(const x in K)K[x]+=q[x];for(const g of b.hh)HHc[g[0]]+=g[1]}
-   else{let h=50;for(const v of Object.values(f))h+=v;b.happy=Math.max(0,Math.min(100,Math.round(h)))}
-   const full=z<=2?hhN(b)>=unitsOf(b)*.9:b.occ>=capN*.9;
-   if(z<=2){}else if(roadOK(b)){const tgt=b.happy<25?capN*.4:capN;const step=Math.max(1,Math.round(capN*.18*(dz>0?1:.3)));b.occ=b.occ<tgt?Math.min(tgt,b.occ+step):Math.max(Math.round(tgt),b.occ-step)}else b.occ=Math.max(0,b.occ-Math.ceil(capN*.2));
-   // Aufstieg
-   const need=[0,58,72][b.lvl+1];if(b.lvl<2&&b.age>(b.lvl+1)*10&&b.happy>=need&&full&&Math.random()<.08&&(b.z!==2||b.lvl<1||cov.bahnhof[idx(b.i,b.j)]>0||b.lvl===0)){b.lvl++;dirty.blds=1;if(b.z===2&&b.lvl===2&&!S.flags.punkt){S.flags.punkt=1;note('Das erste Punkthochhaus steht.')}}
-   b.bad=b.happy<18?b.bad+1:0;if(b.bad>8){note(`${FORM[b.z][b.lvl].n} verlassen: zu unzufrieden.`);b.occ=0;b.hh=[];b.bad=0;if(b.lvl>0){b.lvl--;dirty.blds=1}}
-   if(c.res){pop+=b.occ;cap+=capN;resB+=b.occ;if(b.happy<35)unh+=b.occ;hsum+=b.happy*b.occ;hw+=b.occ;resN++;if(shade(b)>.3)shaded++;const k=idx(b.i,b.j);if(cov.schule[k]&&cov.laden[k]&&cov.bahnhof[k])reach+=b.occ;if(cov.park[k])parkR+=b.occ}else if(b.z===3)jobsShop+=b.occ;else jobsOffice+=b.occ}}
- S.out*=.9;// wer keine Wohnung in der Siedlung findet, zieht anderswohin
- kids=K.schule;const ready=s=>S.B.filter(b=>b.s===s&&b.bt<=0).length;
- const seats=ready('schule')*SERV.schule.cap,kitaPl=ready('kita')*SERV.kita.cap;
- stat={hh:HHc,K,kitaPl,seatR:K.schule>1?Math.min(1,seats/K.schule):1,kitaR:K.kita>1?Math.min(1,kitaPl/K.kita):1,pop,jobsShop,jobsOffice,cap,unhappy:pop?unh/pop:0,seats,kids:Math.round(kids),happy:hw?hsum/hw:0,shaded:resN?shaded/resN:0,reach:pop?reach/pop:0,parks:pop?parkR/pop:0};
+function month(){// Monatsschritt im Hauptthread (Rückfall ohne Worker, Tests mit GS.ff)
+ const r=SIM.simMonth();finishMonth(r)}
+// ---------- Worker: Reichweiten und Monatsschritt im Hintergrund ----------
+// Der Hauptthread schickt einen Schnappschuss, rechnet Tage, Autos und Bild weiter und übernimmt das Ergebnis, sobald es da ist.
+// Gebäude, die inzwischen abgerissen wurden, fallen weg; neue behalten ihren Stand bis zum nächsten Monat.
+let worker=null,wJob=null,wOwed=0,wCovOwed=0,wEpoch=0,wSync=0,wStat={n:0,ms:0,max:0};
+function initWorker(){if(typeof Worker==='undefined'||location.protocol==='file:')return;try{worker=new Worker('spiel-worker.js');worker.onmessage=onWorker;
+ worker.onerror=e=>{console.warn('Rechen-Worker nicht verfügbar, rechne im Hauptthread.',e.message||'');worker=null;const j=wJob;wJob=null;if(j&&j.type==='month'&&j.epoch===wEpoch)month();dirty.cov=1}}catch(e){worker=null}}
+function snapshot(type){return{type,S:{B:S.B.map(b=>({id:b.id,z:b.z,s:b.s,i:b.i,j:b.j,w:b.w,h:b.h,lvl:b.lvl,occ:b.occ,age:b.age,bt:b.bt,hh:b.hh,happy:b.happy,bad:b.bad})),road:S.road,trees:S.trees,tax:S.tax,ev:S.ev,out:S.out,moved:0},stat,traffic,conn,mconn}}
+function requestMonth(){if(!worker||wSync){month();return}if(wJob){wOwed++;return}wJob={type:'month',epoch:wEpoch,t:performance.now()};worker.postMessage(snapshot('month'))}
+function requestCov(){if(!worker||wSync){coverage();dirty.zones=1;return}if(wJob){wCovOwed=1;return}wJob={type:'cov',epoch:wEpoch,t:performance.now()};worker.postMessage(snapshot('cov'))}
+function onWorker(e){const m=e.data,j=wJob;wJob=null;if(!j)return;const ms=performance.now()-j.t;wStat.n++;wStat.ms+=m.ms;wStat.max=Math.max(wStat.max,ms);
+ if(j.epoch===wEpoch){for(const k in m.cov)cov[k].set(m.cov[k]);noise.set(m.noise);dirty.zones=1;if(view==='echt'||sel)dirty.blds=1;
+  if(m.month){const by=new Map(S.B.map(b=>[b.id,b]));for(const u of m.month.B){const b=by.get(u.id);if(!b)continue;if(b.lvl!==u.lvl)dirty.blds=1;Object.assign(b,u)}
+   S.out=m.month.out;S.moved=m.month.moved;finishMonth(m.month)}}
+ if(wOwed>0){wOwed--;requestMonth()}else if(wCovOwed){wCovOwed=0;requestCov()}}
+function newEpoch(){wEpoch++;wOwed=0;wCovOwed=0}
+function finishMonth(r){const st=r.stat;stat=st;heights();const {pop,jobsShop,jobsOffice,K,kitaPl,seats}=st;
+ for(const e of r.ev){if(e[0]==='punkt'&&!S.flags.punkt){S.flags.punkt=1;note('Das erste Punkthochhaus steht.')}else if(e[0]==='leer')note(e[1]+' verlassen: zu unzufrieden.')}
  // Haushalt
  const tf=S.tax/10,inc={Einkommensteuer:pop*TAXBASE.res*tf,Gewerbesteuer:(jobsShop*TAXBASE.shop+jobsOffice*TAXBASE.office)*tf};
  const roads=S.road.reduce((a,v)=>a+(v?ROAD[v].u:0),0),metro=S.metro.reduce((a,v)=>a+v,0)*METRO_U;
@@ -293,7 +215,8 @@ function month(){let pop=0,jobsShop=0,jobsOffice=0,cap=0,unh=0,resB=0,kids=0;
  S.flags.peakS=Math.max(S.flags.peakS||0,K.schule);if(S.flags.peakS>500&&K.schule<S.flags.peakS*.8&&!S.flags.sinkt){S.flags.sinkt=1;note('Die Schülerzahl sinkt: die Kinder der ersten Familien werden groß.')}
  for(let k=0;k<N;k++)traffic[k]*=.55;
  milestones();events();goals();
- dirty.blds=1;save();ui()}
+ dirty.blds=1;idle(()=>save());ui()}
+const idle=f=>typeof requestIdleCallback==='function'?requestIdleCallback(f,{timeout:1500}):setTimeout(f,50);
 // ---------- Verkehr ----------
 const MAXC=500,cars=[];
 function spawnTrips(){const pop=stat.pop||0;if(pop<50||cars.length>pop/6)return;// etwa ein Auto auf sechs Bewohner unterwegs (Spielwert)
@@ -418,14 +341,13 @@ function drawBlds(){let n=0,nr=0;const st=mBld.geometry.attributes.aStyle;
  mRoof.count=nr;mRoof.instanceMatrix.needsUpdate=true;if(mRoof.instanceColor)mRoof.instanceColor.needsUpdate=true;st.needsUpdate=true;drawTrees();
  mBld.count=n;mBld.instanceMatrix.needsUpdate=true;mBld.instanceColor.needsUpdate=true}
 const LOTC={garten:[104,140,72,150],rasen:[118,158,86,140],pflaster:[168,166,158,150],park:[96,148,70,175],hof:[184,176,158,150]};
-let lotCache=new Map();function lotKind(id){const b=S.B.find(x=>x.id===id);if(!b)return'pflaster';if(b.s)return b.s==='park'?'park':b.s==='schule'||b.s==='kita'?'hof':'pflaster';return b.z===1?'garten':b.z===2?'rasen':'pflaster'}
 const OVL={baum:[60,130,60],schule:[217,180,74],kita:[232,160,184],park:[79,154,74],heiz:[230,120,60],feuer:[184,70,60],bahnhof:[47,111,214],laden:[70,130,240]};
-function drawZones(){const show=view!=='normal'&&view!=='verkehr'&&view!=='glueck'&&view!=='ubahn'&&view!=='hh'&&view!=='echt'?view:null;
+function drawZones(){const kinds=new Map();for(const b of S.B)kinds.set(b.id,b.s?b.s==='park'?'park':b.s==='schule'||b.s==='kita'?'hof':'pflaster':b.z===1?'garten':b.z===2?'rasen':'pflaster');const show=view!=='normal'&&view!=='verkehr'&&view!=='glueck'&&view!=='ubahn'&&view!=='hh'&&view!=='echt'?view:null;
  for(let k=0;k<N;k++){const p=k*4;let r=0,g=0,b=0,a=0;
   if(blocked[k]===2){r=60;g=60;b=70;a=150}
   else if(show){const v=cov[show==='ubahnr'?'bahnhof':show][k];if(v){[r,g,b]=OVL[show==='ubahnr'?'bahnhof':show];a=Math.round(v*.55)}}
   else if(view==='ubahn'){const v=cov.bahnhof[k];if(v){[r,g,b]=OVL.bahnhof;a=Math.round(v*.45)}}
-  else if(S.bld[k]){const bb=lotKind(S.bld[k]);[r,g,b,a]=LOTC[bb]}
+  else if(S.bld[k]){const bb=kinds.get(S.bld[k])||'pflaster';[r,g,b,a]=LOTC[bb]}
   else if(S.zone[k]){[r,g,b]=ZONE[S.zone[k]].col;a=conn.length&&roadSideAny(k)?120:70}
   zData[p]=r;zData[p+1]=g;zData[p+2]=b;zData[p+3]=a}zTex.needsUpdate=true}
 function roadSideAny(k){const i=k%GW,j=(k/GW)|0;for(let d=-3;d<=3;d++){for(const[ii,jj]of[[i+d,j],[i,j+d]])if(inG(ii,jj)&&S.road[idx(ii,jj)]&&conn[idx(ii,jj)])return true}return false}
@@ -621,10 +543,10 @@ function chooser(cancel){const d=dlg(`<h2>Neues Spiel</h2><p class="mute">Januar
  <div class="scs">${Object.entries(SCEN).map(([id,s])=>`<button type="button" class="sc" data-sc="${id}"><b>${s.n}</b><span>${s.d}</span></button>`).join('')}</div><p class="row">${cancel?'<button type="button" class="btn" data-x>Abbrechen</button>':''}<label class="btn">Spielstand aus Datei<input type="file" accept=".json,application/json" hidden data-imp></label></p>`);
  d.querySelector('[data-imp]').onchange=e=>importFile(e.target.files[0]);
  d.onclick=e=>{const b=e.target.closest('[data-sc]');if(b){startGame(b.dataset.sc);return}if(e.target.closest('[data-x]')){d.hidden=true;setSpeed(1)}}}
-function startGame(id){if(S&&slot)save(true);if(slots().length>=MAXSLOT){toast(`Höchstens ${MAXSLOT} Spielstände. Lösche zuerst einen alten.`);saveDialog();return}slot=newSlotId();S=fresh();S.sc=id;S.money=SCEN[id].money;cars.length=0;traffic.fill(0);rebuildRoad();dirty={roads:1,blds:1,zones:1,cov:1,conn:1};select(null);lastMonth=0;stat={};
+function startGame(id){newEpoch();if(S&&slot)save(true);if(slots().length>=MAXSLOT){toast(`Höchstens ${MAXSLOT} Spielstände. Lösche zuerst einen alten.`);saveDialog();return}slot=newSlotId();S=fresh();S.sc=id;S.money=SCEN[id].money;cars.length=0;traffic.fill(0);rebuildRoad();dirty={roads:1,blds:1,zones:1,cov:1,conn:1};select(null);lastMonth=0;stat={};
  $('dlg').hidden=true;note(`${SCEN[id].n}: ${SCEN[id].d} Ziehe zuerst eine Straße vom Rand ins Feld.`);$('tax').value=S.tax;$('taxL').textContent=S.tax+' %';
  document.querySelectorAll('[data-cat]').forEach(x=>x.setAttribute('aria-pressed','false'));$('tools').hidden=true;setTool(null);lastSave=0;save(true);ui();setSpeed(1)}
-function resetRun(){cars.length=0;traffic.fill(0);dirty={roads:1,blds:1,zones:1,cov:1,conn:1};select(null);setTool(null);lastMonth=Math.floor(S.day/30);
+function resetRun(){newEpoch();cars.length=0;traffic.fill(0);dirty={roads:1,blds:1,zones:1,cov:1,conn:1};select(null);setTool(null);lastMonth=Math.floor(S.day/30);
  $('tax').value=S.tax;$('taxL').textContent=S.tax+' %';connectivity();coverage();heights();dirty.conn=0;if(stat.pop==null)month();ui()}
 function useSlot(id){if(id===slot)return;save(true);const j=JSON.parse(localStorage.getItem(SLOT(id))||'null');const keep=S,ks=stat;
  if(!applyData(j)){S=keep;stat=ks;toast('Dieser Spielstand lässt sich nicht lesen.');return}slot=id;try{localStorage.setItem(LAST,id)}catch(e){}
@@ -682,10 +604,10 @@ function newSlotId(){return Date.now().toString(36)+Math.random().toString(36).s
 function serialize(){return {v:3,segs:S.segs.map(g=>[g.v,g.p.flat().map(x=>Math.round(x*100)/100)]),sc:S.sc,ms:S.ms,ev:S.ev,over:S.over,trees:S.trees.map(t=>[Math.round(t[0]*100)/100,Math.round(t[1]*100)/100,t[2]]),zone:rle(S.zone),metro:rle(S.metro),B:S.B.map(b=>[b.id,b.z||0,b.s||'',b.i,b.j,b.w,b.h,b.ax,b.lvl,b.occ,b.age,b.side?b.side.di:0,b.side?b.side.dj:0,+(b.ang||0).toFixed(3),b.bt||0,(b.hh||[]).flat()]),money:S.money,day:S.day,tax:S.tax,log:S.log,hist:S.hist,flags:S.flags,nextId:S.nextId,out:S.out,stars:S.stars||0,stat}}
 function thumb(){// kleines Bild vom Spielfeld: Zonen, Gebäude, Straßen (Norden oben im Raster)
  const c=document.createElement('canvas');c.width=GW;c.height=GH;const x=c.getContext('2d'),im=x.createImageData(GW,GH),a=im.data;
- for(let k=0;k<N;k++){const i=k%GW,j=(k/GW)|0,p=((GH-1-j)*GW+i)*4;let col=[233,230,223];
+ const byId=new Map(S.B.map(q=>[q.id,q]));for(let k=0;k<N;k++){const i=k%GW,j=(k/GW)|0,p=((GH-1-j)*GW+i)*4;let col=[233,230,223];
   if(blocked[k]===2)col=[150,150,158];else if(blocked[k])col=[205,200,190];
   if(S.zone[k])col=ZONE[S.zone[k]].col.map(v=>Math.round(v*.45+233*.55));
-  const b=S.bld[k];if(b){const o=S.B.find(q=>q.id===b);col=o&&o.s?[150,140,120]:o?ZONE[o.z].col:col}
+  const b=S.bld[k];if(b){const o=byId.get(b);col=o&&o.s?[150,140,120]:o?ZONE[o.z].col:col}
   if(S.road[k])col=S.road[k]===2?[50,52,58]:[95,98,106];a[p]=col[0];a[p+1]=col[1];a[p+2]=col[2];a[p+3]=255}
  x.putImageData(im,0,0);const t=document.createElement('canvas');t.width=148;t.height=112;const y=t.getContext('2d');y.imageSmoothingEnabled=true;y.drawImage(c,0,0,148,112);return t.toDataURL('image/png')}
 function metaOf(){return{sc:S.sc,day:S.day,pop:stat.pop||0,money:Math.round(S.money),over:S.over||null,ts:Date.now()}}
@@ -709,13 +631,13 @@ function applyData(j){try{if(!j||(j.v!==2&&j.v!==3))return false;S=fresh();S.zon
 // ---------- Hauptschleife ----------
 let last=performance.now(),acc=0,lastMonth=-1,tickAcc=0;
 function dayStep(trips){S.day+=1;for(const b of S.B)if(b.bt>0&&--b.bt===0){dirty.blds=1;if(b.s)dirty.cov=1}if(S.day%5===0)dirty.blds=1;tryGrow(demand());if(trips&&S.day%2===0)spawnTrips();
- const m=Math.floor(S.day/30);if(m!==lastMonth){lastMonth=m;month();if(view==='verkehr')dirty.roads=1}
+ const m=Math.floor(S.day/30);if(m!==lastMonth){lastMonth=m;requestMonth();if(view==='verkehr')dirty.roads=1}
  chron()}
-function fastForward(days){// nur für Tests: rechnet ohne Zeichnen weiter
- for(let d=0;d<days;d++){if(dirty.conn){connectivity();dirty.conn=0;dirty.cov=1}if(dirty.cov){coverage();dirty.cov=0;dirty.zones=1}if(dirty.zones){rebuildCand();dirty.zones=0;dirty.zd=1}dayStep(false)}if(dirty.zd){dirty.zones=1;dirty.zd=0}}
+function fastForward(days){// nur für Tests: rechnet ohne Zeichnen weiter, im Hauptthread
+ newEpoch();wSync=1;for(let d=0;d<days;d++){if(dirty.conn){connectivity();dirty.conn=0;dirty.cov=1}if(dirty.cov){coverage();dirty.cov=0;dirty.zones=1}if(dirty.zones){rebuildCand();dirty.zones=0;dirty.zd=1}dayStep(false)}wSync=0;if(dirty.zd){dirty.zones=1;dirty.zd=0}}
 function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  if(dirty.conn){connectivity();dirty.conn=0;dirty.cov=1;dirty.zones=1;dirty.roads=1}
- if(dirty.cov){coverage();dirty.cov=0;dirty.zones=1}
+ if(dirty.cov){requestCov();dirty.cov=0}
  if(dirty.zones){rebuildCand();drawZones();dirty.zones=0}
  if(dirty.roads){drawRoads();dirty.roads=0}
  if(speed){acc+=dt*1000;const ms=DAY_MS[speed];let steps=0;while(acc>=ms&&steps<6){acc-=ms;steps++;dayStep(true)}
@@ -742,7 +664,7 @@ Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg
    map.addSource('lb',{type:'canvas',canvas:c,animate:false,coordinates:F.corners});map.addLayer({id:'lb',type:'raster',source:'lb',paint:{'raster-fade-duration':0,'raster-saturation':-.2}},'spiel')});
   const had=load();if(!had){S=fresh()}
   lastMonth=Math.floor(S.day/30);$('tax').value=S.tax;$('taxL').textContent=S.tax+' %';
-  initScene();echtLayers();buildUI();bind();setTool(null);setSpeed(1);connectivity();coverage();heights();if(!had||stat.pop==null)month();else ui();$('load').remove();if(!had)chooser(false);requestAnimationFrame(frame)});
+  initWorker();initScene();echtLayers();buildUI();bind();setTool(null);setSpeed(1);connectivity();coverage();heights();if(!had||stat.pop==null)month();else ui();$('load').remove();if(!had)chooser(false);requestAnimationFrame(frame)});
 }).catch(e=>{$('load').textContent='Spiel konnte nicht geladen werden.';console.error(e)});
-window.GS={compare:()=>{const c=compare();delete c.surec;delete c.P;return c},get REAL(){return REAL},setView:v=>{document.querySelector(`[data-view=${v}]`).click()},get slot(){return slot},slots:()=>slots(),save:()=>save(true),useSlot:id=>useSlot(id),saveDialog:()=>saveDialog(),ff:d=>fastForward(d),newGame:id=>startGame(id),get goals(){return goalState()},cellLL:(i,j)=>{const l=G2L((i+.5)*CS,(j+.5)*CS);return toLL(l[0],l[1])},select:b=>select(b),get map(){return map},get grp(){return grp},get S(){return S},get stat(){return stat},apply:(id,a,b,c)=>apply(TOOLS.find(t=>t.id===id),a,b,c),setSpeed,cars,blocked};
+window.GS={get worker(){return{on:!!worker,...wStat}},compare:()=>{const c=compare();delete c.surec;delete c.P;return c},get REAL(){return REAL},setView:v=>{document.querySelector(`[data-view=${v}]`).click()},get slot(){return slot},slots:()=>slots(),save:()=>save(true),useSlot:id=>useSlot(id),saveDialog:()=>saveDialog(),ff:d=>fastForward(d),newGame:id=>startGame(id),get goals(){return goalState()},cellLL:(i,j)=>{const l=G2L((i+.5)*CS,(j+.5)*CS);return toLL(l[0],l[1])},select:b=>select(b),get map(){return map},get grp(){return grp},get S(){return S},get stat(){return stat},apply:(id,a,b,c)=>apply(TOOLS.find(t=>t.id===id),a,b,c),setSpeed,cars,blocked};
 })();
