@@ -575,20 +575,22 @@ function navStep(dt){const h=k=>held.has(k),f=(window.event&&window.event.shiftK
  let p=0;if(h('t'))p+=60*dt;if(h('g'))p-=60*dt;if(p)map.setPitch(Math.max(0,Math.min(75,map.getPitch()+p)))}
 addEventListener('keydown',e=>{navStep.sh=e.shiftKey});addEventListener('keyup',e=>{navStep.sh=e.shiftKey});
 // Blickwinkel: Plan (senkrecht), Vogel, Iso (fast parallel, schräg über Eck), Nah
+// Ausrichtung am Spielfeld: dann laufen Feldränder und Raster waagerecht und senkrecht über den Bildschirm
+const fieldB=()=>{if(fieldB.v!=null)return fieldB.v;const L=(x,y)=>{const l=G2L(x,y);return toLL(l[0],l[1])},a=L(0,GH*CS/2),b=L(GW*CS,GH*CS/2),dx=(b[0]-a[0])*Math.cos(a[1]*Math.PI/180),dy=b[1]-a[1];return fieldB.v=-Math.atan2(dy,dx)*180/Math.PI};
 const FOV0=36.87,PRESET={plan:{pitch:0,fov:FOV0},vogel:{pitch:48,fov:FOV0},iso:{pitch:55,fov:6,diag:1},nah:{pitch:72,fov:FOV0,zoom:18.3}};
 function setFov(f){if(map.transform.fov===f)return;const z=map.getZoom();map.transform.fov=f;map.setZoom(z);map.triggerRepaint()}
-function camPreset(n){const P=PRESET[n];setFov(P.fov);let b=map.getBearing();if(P.diag)b=Math.round((b-45)/90)*90+45;
+function camPreset(n){const P=PRESET[n];setFov(P.fov);const f=fieldB();let b=map.getBearing();if(P.diag)b=f+Math.round((b-f-45)/90)*90+45;
  camPreset.anim=true;map.once('moveend',()=>{camPreset.anim=false});map.easeTo({pitch:P.pitch,bearing:b,zoom:P.zoom?Math.max(map.getZoom(),P.zoom):map.getZoom(),duration:550,easing:t=>1-Math.pow(1-t,3)});
  document.querySelectorAll('#nav [data-n]').forEach(x=>{if(PRESET[x.dataset.n])x.setAttribute('aria-pressed',x.dataset.n===n)});camPreset.cur=n}
 function navUI(){const e=$('nav');if(!e)return;const H={rl:'q',rr:'e',tu:'t',td:'g'};
  e.addEventListener('pointerdown',ev=>{const b=ev.target.closest('[data-n]');if(!b)return;ev.preventDefault();const n=b.dataset.n;
   if(H[n]){held.add(H[n]);const up=()=>{held.delete(H[n]);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)}
   else if(n==='zi')map.easeTo({zoom:map.getZoom()+.8,duration:220});else if(n==='zo')map.easeTo({zoom:map.getZoom()-.8,duration:220});
-  else if(n==='nn')map.easeTo({bearing:0,duration:450});else if(PRESET[n])camPreset(n);else if(n==='hh')$('navHelp').hidden=!$('navHelp').hidden});
+  else if(n==='nn')map.easeTo({bearing:fieldB(),duration:450});else if(PRESET[n])camPreset(n);else if(n==='hh')$('navHelp').hidden=!$('navHelp').hidden});
  map.on('rotate',()=>{const c=e.querySelector('.cmp');if(c)c.style.transform=`rotate(${-map.getBearing()}deg)`});
  $('navHelp').onclick=ev=>{if(ev.target.closest('[data-close]'))$('navHelp').hidden=true};
  map.getCanvasContainer().addEventListener('pointerdown',()=>{$('navHelp').hidden=true});map.on('pitch',()=>{if(!camPreset.anim&&camPreset.cur&&Math.abs(map.getPitch()-PRESET[camPreset.cur].pitch)>3){if(camPreset.cur==='iso')setFov(FOV0);document.querySelectorAll('#nav [aria-pressed]').forEach(x=>x.setAttribute('aria-pressed','false'));camPreset.cur=null}});
- try{if(!localStorage.getItem('gs-navtip')){$('navHelp').hidden=false;localStorage.setItem('gs-navtip','1')}}catch(_){}}
+ try{if(!localStorage.getItem('gs-navtip')){const h=$('navHelp');h.hidden=false;localStorage.setItem('gs-navtip','1');const t=setInterval(()=>{if(h.hidden){clearInterval(t);return}if(!h.matches(':hover')){h.hidden=true;clearInterval(t)}},12000)}}catch(_){}}
 function tuneNav(){navUI();map.keyboard.disable();map.scrollZoom.setWheelZoomRate(1/200);map.scrollZoom.setZoomRate(1/55);map.dragPan.enable(PANOPT);map.setMinZoom(13.6);map.setMaxZoom(19.2)}
 // ---------- Eingabe ----------
 let drag=null,hover=null;
@@ -986,7 +988,7 @@ Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg
  setupFrame(F);masks(G,I);prepBest(G,J);prepReal(G);loadRand();const dark=matchMedia('(prefers-color-scheme:dark)').matches;
  map=new maplibregl.Map({container:'map',maxPitch:75,attributionControl:false,antialias:true,dragRotate:true,
   style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':dark?'#1d1f24':'#c9c5bc'}}]},
-  center:[13.4645,52.4280],zoom:15.4,pitch:55,bearing:-15,maxBounds:[[F.corners[0][0]-.015,F.corners[2][1]-.012],[F.corners[1][0]+.015,F.corners[0][1]+.012]]});
+  center:[13.4645,52.4280],zoom:15.4,pitch:50,bearing:fieldB(),maxBounds:[[F.corners[0][0]-.015,F.corners[2][1]-.012],[F.corners[1][0]+.015,F.corners[0][1]+.012]]});
  map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Luftbild 1959, Ränder 1969, Orthofoto, ALKIS: Geoportal Berlin, DL-DE-Zero 2.0'}),'bottom-right');
  map.on('load',()=>{img('lb_1959_rand.jpg').then(L=>{// Luftbild 1959, wo es fehlt aus 1969 (lb_1959_rand.jpg); übrige leere Ränder durchsichtig
    const c=document.createElement('canvas');c.width=L.width;c.height=L.height;const x=c.getContext('2d');x.drawImage(L,0,0);const d=x.getImageData(0,0,c.width,c.height),a=d.data;
