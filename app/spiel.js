@@ -46,7 +46,8 @@ function masks(G,img){
 // ---------- Echte Bebauung zum Vergleich ----------
 // Grundrisse: ALKIS (heutiger Stand, abgerissene Häuser fehlen). Baujahr als Zeitraum [von, bis]:
 // Blockwert Umweltatlas → Dekade; Luftbild-Sichtprüfung/Stereo → zwischen vorigem und erstem Bild mit Haus; Denkmaldatenbank → deren Angabe.
-const REAL=[],realCell=new Int32Array(N);let realGJ=null,cmpMode='jahr';
+const REAL=[],realCell=new Int32Array(N),rand69=new Uint8Array(N);// rand69: Feld liegt im Bildteil von 1969
+function loadRand(){img('rand1969.png').then(im=>{const c=document.createElement('canvas');c.width=GW;c.height=GH;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);const d=x.getImageData(0,0,GW,GH).data;for(let j=0;j<GH;j++)for(let i=0;i<GW;i++)rand69[idx(i,j)]=d[((GH-1-j)*GW+i)*4]>127?1:0}).catch(()=>{});}let realGJ=null,cmpMode='jahr';
 const PHOTO=[1959,1969,1974,1979];
 function realSpan(p){if(p.ab<=1959)return null;
  const dd=(p.dd||'').match(/(\d{4})(?:\D+(\d{4}))?/);if(dd)return[+dd[1],+(dd[2]||dd[1]),'Denkmaldatenbank Berlin'];
@@ -397,6 +398,7 @@ function tip(c,e){const t=$('tip');if(!inG(c[0],c[1])){t.hidden=true;return}cons
  if(blocked[k]===2)s='Jenseits der Landesgrenze (DDR). Hier endet West-Berlin.';else if(blocked[k]===1)s='Bestand 1959: Hier steht schon ein Haus.';
  else if(S.bld[k]){const b=S.B.find(x=>x.id===S.bld[k]);s=b.s?SERV[b.s].n:FORM[b.z][b.lvl].n}
  else if(S.zone[k])s=ZONE[S.zone[k]].n+(roadSideAny(k)?'':' – keine angebundene Straße in der Nähe');
+ if(rand69[k]&&blocked[k]!==2)s=(s?s+' · ':'')+'Luftbild hier von 1969, nicht 1959';
  if(!s){t.hidden=true;return}t.hidden=false;t.textContent=s;t.style.left=e.point.x+16+'px';t.style.top=e.point.y+12+'px'}
 function bind(){map.on('mousemove',onMove);map.on('mouseout',()=>{$('tip').hidden=true;drawPrev(null);map.triggerRepaint()});
  map.on('mousedown',e=>{if(!tool||e.originalEvent.button!==0)return;const c=cellAt(e);if(tool.k==='serv'){apply(tool,c,c);onMove(e);return}if(tool.pend)return;drag={a:c}});
@@ -651,17 +653,18 @@ function chron(){const d=dateOf(S.day);
 const getJSON=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
 const img=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
 Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg')]).then(([F,G,I])=>{
- setupFrame(F);masks(G,I);prepReal(G);const dark=matchMedia('(prefers-color-scheme:dark)').matches;
+ setupFrame(F);masks(G,I);prepReal(G);loadRand();const dark=matchMedia('(prefers-color-scheme:dark)').matches;
  map=new maplibregl.Map({container:'map',maxPitch:75,attributionControl:false,antialias:true,dragRotate:true,
   style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':dark?'#1d1f24':'#c9c5bc'}}]},
   center:[13.4645,52.4280],zoom:15.4,pitch:55,bearing:-15,maxBounds:[[F.corners[0][0]-.015,F.corners[2][1]-.012],[F.corners[1][0]+.015,F.corners[0][1]+.012]]});
- map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Luftbild 1959, Orthofoto, ALKIS: Geoportal Berlin, DL-DE-Zero 2.0'}),'bottom-right');
- map.on('load',()=>{img('lb_1959.jpg').then(L=>{// schwarze Ränder ohne Bilddaten durchsichtig machen
+ map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Luftbild 1959, Ränder 1969, Orthofoto, ALKIS: Geoportal Berlin, DL-DE-Zero 2.0'}),'bottom-right');
+ map.on('load',()=>{img('lb_1959_rand.jpg').then(L=>{// Luftbild 1959, wo es fehlt aus 1969 (lb_1959_rand.jpg); übrige leere Ränder durchsichtig
    const c=document.createElement('canvas');c.width=L.width;c.height=L.height;const x=c.getContext('2d');x.drawImage(L,0,0);const d=x.getImageData(0,0,c.width,c.height),a=d.data;
    const W=c.width,H=c.height,isBg=p=>{const v=a[p];return a[p+1]===v&&a[p+2]===v&&(v<32||v>=211&&v<=217)},seen=new Uint8Array(W*H),q=[];
    for(let x=0;x<W;x++)q.push(x,(H-1)*W+x);for(let y=0;y<H;y++)q.push(y*W,y*W+W-1);
    while(q.length){const k=q.pop();if(seen[k])continue;seen[k]=1;if(!isBg(k*4))continue;a[k*4+3]=0;const x=k%W;if(x>0)q.push(k-1);if(x<W-1)q.push(k+1);if(k>=W)q.push(k-W);if(k<W*(H-1))q.push(k+W)}x.putImageData(d,0,0);
    map.addSource('lb',{type:'canvas',canvas:c,animate:false,coordinates:F.corners});map.addLayer({id:'lb',type:'raster',source:'lb',paint:{'raster-fade-duration':0,'raster-saturation':-.2}},'spiel')});
+   getJSON('rand1969.geojson').then(g=>{map.addSource('rand',{type:'geojson',data:g});map.addLayer({id:'rand',type:'line',source:'rand',paint:{'line-color':'#ffffff','line-width':1.4,'line-opacity':.75,'line-dasharray':[3,2]}},'spiel')}).catch(()=>{});
   const had=load();if(!had){S=fresh()}
   lastMonth=Math.floor(S.day/30);$('tax').value=S.tax;$('taxL').textContent=S.tax+' %';
   initWorker();initScene();echtLayers();buildUI();bind();setTool(null);setSpeed(1);connectivity();coverage();heights();if(!had||stat.pop==null)month();else ui();$('load').remove();if(!had)chooser(false);requestAnimationFrame(frame)});
