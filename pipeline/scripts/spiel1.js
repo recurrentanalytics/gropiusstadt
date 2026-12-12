@@ -34,6 +34,7 @@ const URL=process.env.URL||'http://localhost:8766/spiel.html',OUT=process.argv[2
  await p.mouse.move(350,420);await p.mouse.down();await p.mouse.move(500,450,{steps:5});await p.mouse.move(650,500,{steps:5});await p.mouse.up();
  const n1=await p.evaluate(()=>GS.S.road.reduce((a,v)=>a+(v?1:0),0));console.log('Straßenfelder per Maus',n0,'->',n1);if(n1<=n0)errs.push('Straße ziehen ging nicht');
  await p.keyboard.press('Escape');
+ await p.evaluate(()=>{const b=GS.S.B.find(b=>!b.s);if(b)GS.map.jumpTo({center:GS.cellLL(b.i+b.w/2-.5,b.j+b.h/2-.5)})});await p.waitForTimeout(500);
  const pt=await p.evaluate(()=>{for(const b of GS.S.B){if(b.s)continue;const q=GS.map.project(GS.cellLL(b.i+b.w/2-.5,b.j+b.h/2-.5));if(q.x>300&&q.x<1000&&q.y>200&&q.y<700)return[q.x,q.y]}return[0,0]});
  await p.mouse.click(pt[0],pt[1]);await p.waitForTimeout(400);
  const shown=await p.evaluate(()=>!document.getElementById('sel').hidden&&document.querySelector('#sel h3').textContent);console.log('Auswahl:',shown,pt);if(!shown)errs.push('Auswahl per Klick ging nicht');

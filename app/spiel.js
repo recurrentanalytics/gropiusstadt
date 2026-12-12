@@ -450,12 +450,23 @@ function drawRoads(){if(roadMesh){grp.remove(roadMesh);roadMesh.geometry.dispose
  const disc=(x,y,r,z)=>{const c=put(x,y,z);for(let n=0;n<=12;n++){const a=n/12*Math.PI*2;put(x+Math.cos(a)*r,y+Math.sin(a)*r,z);if(n)ix.push(c,c+n,c+n+1)}};
  const ribbon=(P,w,z,v,line,col)=>{for(let n=0;n<P.length;n++){const a=P[Math.max(0,n-1)],b=P[Math.min(P.length-1,n+1)];let tx=b[0]-a[0],ty=b[1]-a[1];const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;
    tint(P[n][0],P[n][1],v,line,col);const x=P[n][0]*CS,y=P[n][1]*CS,L=put(x-ty*w,y+tx*w,z);put(x+ty*w,y-tx*w,z);if(n)ix.push(L-2,L-1,L,L-1,L+1,L)}};
- for(const sg of S.segs){const P=sg.p,z=sg.v===2?.32:.24,w=RW[sg.v]/2;
-  if(P.length===1){tint(P[0][0],P[0][1],sg.v);const x=Math.floor(P[0][0])*CS,y=Math.floor(P[0][1])*CS,a=put(x,y,z);put(x+CS,y,z);put(x+CS,y+CS,z);put(x,y+CS,z);ix.push(a,a+1,a+2,a,a+2,a+3);continue}
-  ribbon(P,w,z,sg.v);for(const e of[P[0],P[P.length-1]]){tint(e[0],e[1],sg.v);disc(e[0]*CS,e[1]*CS,w,z)}
-  if(sg.v===2&&view!=='verkehr')ribbon(P,.25,z+.03,2,true)}
+ // Straßen in Schichten: Gehweg, Fahrbahn, Markierung. Kreuzungen sind runde Platten an den Enden; Markierungen setzen dort aus.
+ const SIDE=0xc9c3b6,JP=[];for(const sg of S.segs)if(sg.p.length>1)JP.push([sg.p[0][0]*CS,sg.p[0][1]*CS],[sg.p[sg.p.length-1][0]*CS,sg.p[sg.p.length-1][1]*CS]);
+ const nearJ=(x,y,r)=>{for(const q of JP)if((q[0]-x)**2+(q[1]-y)**2<r*r)return true;return false};
+ const strip=(P,off,hw,z,c,on,gap,r)=>{Cc.setHex(c);let s=0;for(let n=1;n<P.length;n++){const ax=P[n-1][0]*CS,ay=P[n-1][1]*CS,bx=P[n][0]*CS,by=P[n][1]*CS,L=Math.hypot(bx-ax,by-ay);if(L<1e-6)continue;
+   const tx=(bx-ax)/L,ty=(by-ay)/L,nx=-ty,ny=tx;let u=0;while(u<L-1e-6){let u2=L;if(gap){const per=on+gap,ph=(s+u)%per;if(ph>=on){u+=per-ph;continue}u2=Math.min(L,u+on-ph)}else u2=Math.min(L,u+1.5);
+    const mx=ax+tx*(u+u2)/2,my=ay+ty*(u+u2)/2;if(!nearJ(mx,my,r)){const x0=ax+tx*u,y0=ay+ty*u,x1=ax+tx*u2,y1=ay+ty*u2,a=put(x0+nx*(off-hw),y0+ny*(off-hw),z);put(x1+nx*(off-hw),y1+ny*(off-hw),z);put(x1+nx*(off+hw),y1+ny*(off+hw),z);put(x0+nx*(off+hw),y0+ny*(off+hw),z);ix.push(a,a+1,a+2,a,a+2,a+3)}u=u2}s+=L}};
+ const order=[...S.segs].sort((a,b)=>a.v-b.v);
+ for(const sg of order){const P=sg.p,w=RW[sg.v]/2,zs=sg.v===2?.12:.08;
+  if(P.length===1){tint(P[0][0],P[0][1],sg.v);const x=Math.floor(P[0][0])*CS,y=Math.floor(P[0][1])*CS,a=put(x,y,.24);put(x+CS,y,.24);put(x+CS,y+CS,.24);put(x,y+CS,.24);ix.push(a,a+1,a+2,a,a+2,a+3);continue}
+  ribbon(P,w+1.6,zs,sg.v,false,SIDE);for(const e of[P[0],P[P.length-1]]){Cc.setHex(SIDE);disc(e[0]*CS,e[1]*CS,w+1.6,zs)}}
+ for(const sg of order){const P=sg.p,w=RW[sg.v]/2,z=sg.v===2?.42:.3;if(P.length===1)continue;
+  ribbon(P,w,z,sg.v);for(const e of[P[0],P[P.length-1]]){tint(e[0],e[1],sg.v);disc(e[0]*CS,e[1]*CS,w,z)}}
+ if(view!=='verkehr')for(const sg of order){const P=sg.p,w=RW[sg.v]/2;if(P.length<2)continue;
+  if(sg.v===1)strip(P,0,.09,.5,0xe9e6de,2.5,4,w+2.2);
+  else{strip(P,-.22,.1,.54,0xe2c46a,0,0,7.8);strip(P,.22,.1,.54,0xe2c46a,0,0,7.8);strip(P,-(w-.45),.09,.54,0xe9e6de,0,0,7.8);strip(P,w-.45,.09,.54,0xe9e6de,0,0,7.8);strip(P,-(w/2+.1),.08,.54,0xe9e6de,3,6,7.8);strip(P,w/2+.1,.08,.54,0xe9e6de,3,6,7.8)}}
  // Straßenbahngleise: zwei Schienen je Feld in Richtung der Straße
- Cc.setHex(0x85878d);for(let k=0;k<N;k++)if(S.tram[k]){const a=cellTan[k],c=Math.cos(a),s=Math.sin(a),[x,y]=cxy(k),h=CS*.56,w=.13;for(const o of[-.75,.75]){const cx=x-s*o,cy=y+c*o,p0=put(cx-c*h-s*w,cy-s*h+c*w,.38);put(cx+c*h-s*w,cy+s*h+c*w,.38);put(cx+c*h+s*w,cy+s*h-c*w,.38);put(cx-c*h+s*w,cy-s*h-c*w,.38);ix.push(p0,p0+1,p0+2,p0,p0+2,p0+3)}}
+ Cc.setHex(0x85878d);for(let k=0;k<N;k++)if(S.tram[k]){const a=cellTan[k],c=Math.cos(a),s=Math.sin(a),[x,y]=cxy(k),h=CS*.56,w=.13;for(const o of[-.75,.75]){const cx=x-s*o,cy=y+c*o,p0=put(cx-c*h-s*w,cy-s*h+c*w,.6);put(cx+c*h-s*w,cy+s*h+c*w,.6);put(cx+c*h+s*w,cy+s*h-c*w,.6);put(cx-c*h+s*w,cy-s*h-c*w,.6);ix.push(p0,p0+1,p0+2,p0,p0+2,p0+3)}}
  // Linienverlauf und Haltestellen (Ansicht „Bus und Tram“, beim Planen und für die gewählte Linie)
  const showL=view==='bus'||(tool&&tool.k==='line');
  (S.lines||[]).forEach((L,li)=>{if(!L.ok||!(showL||selL===L))return;const P=L.path.map(k=>[k%GW+.5,((k/GW)|0)+.5]),M=[P[0]];for(let n=1;n<P.length;n++)M.push([(P[n-1][0]+P[n][0])/2,(P[n-1][1]+P[n][1])/2]);M.push(P[P.length-1]);
@@ -541,6 +552,15 @@ function drawTrees(){if(!mCrown)return;const T=treeList();let n=0;
  mCrown.count=mTrunk.count=n;mCrown.instanceMatrix.needsUpdate=mTrunk.instanceMatrix.needsUpdate=true;if(mCrown.instanceColor)mCrown.instanceColor.needsUpdate=true}
 function isPark(id){const b=S.B.find(x=>x.id===id);return b&&b.s==='park'}
 function clearTreesIn(test){const n=S.trees.length;S.trees=S.trees.filter(t=>!test(Math.floor(t[0]),Math.floor(t[1])));return n-S.trees.length}
+// ---------- Kamera ----------
+// Gehaltene Tasten bewegen die Kamera gleichmäßig je Bild, statt in Sprüngen.
+const NAVK={w:1,a:1,s:1,d:1,q:1,e:1,t:1,g:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1},held=new Set(),PANOPT={linearity:.2,easing:t=>1-Math.pow(1-t,3),maxSpeed:1800,deceleration:3400};
+function navStep(dt){const h=k=>held.has(k),f=(window.event&&window.event.shiftKey)||navStep.sh?2.4:1,v=900*f*dt;let x=0,y=0;
+ if(h('w')||h('ArrowUp'))y-=v;if(h('s')||h('ArrowDown'))y+=v;if(h('a')||h('ArrowLeft'))x-=v;if(h('d')||h('ArrowRight'))x+=v;
+ if(x||y)map.panBy([x,y],{duration:0});let b=0;if(h('q'))b-=95*dt*f;if(h('e'))b+=95*dt*f;if(b)map.setBearing(map.getBearing()+b);
+ let p=0;if(h('t'))p+=60*dt;if(h('g'))p-=60*dt;if(p)map.setPitch(Math.max(0,Math.min(75,map.getPitch()+p)))}
+addEventListener('keydown',e=>{navStep.sh=e.shiftKey});addEventListener('keyup',e=>{navStep.sh=e.shiftKey});
+function tuneNav(){map.keyboard.disable();map.scrollZoom.setWheelZoomRate(1/200);map.scrollZoom.setZoomRate(1/55);map.dragPan.enable(PANOPT);map.setMinZoom(13.6);map.setMaxZoom(19.2)}
 // ---------- Eingabe ----------
 let drag=null,hover=null;
 // Zeiger: Ziehen oder Klick-Klick. Die Geste läuft fensterweit weiter, auch über den Leisten.
@@ -590,7 +610,7 @@ function bindPointer(){const cv=map.getCanvasContainer(),cvs=map.getCanvas();
 function cellAt(e){const ll=map.unproject([e.point.x,e.point.y]);const l=toL(ll.lng,ll.lat),g=L2G(l[0],l[1]);return[Math.floor(g[0]/CS),Math.floor(g[1]/CS)]}
 function setTool(t){if(t&&!unlocked(t.id)){toast('Noch nicht freigeschaltet: '+lockText(t.id));return}tool=t;drag=null;gst=null;clearPrev();document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',t&&b.dataset.tool===t.id?'true':'false'));
  if(map.doubleClickZoom)map.doubleClickZoom[t?'disable':'enable']();
- if(t){map.dragPan.disable();map.getCanvas().style.cursor='crosshair'}else{map.dragPan.enable();map.getCanvas().style.cursor=''}
+ if(t){map.dragPan.disable();map.getCanvas().style.cursor='crosshair'}else{map.dragPan.enable(PANOPT);map.getCanvas().style.cursor=''}
  $('toolInfo').textContent=t?t.hint:'Mit der Maus verschieben, Mausrad zoomen, rechte Maustaste dreht.';toolOpts();drawRoads();map.triggerRepaint()}
 function onMove(e){const c=cellAt(e);if(!tool){hover=c;tip(c,e)}}
 function tip(c,e){const t=$('tip');if(!inG(c[0],c[1])){t.hidden=true;return}const k=idx(c[0],c[1]);let s='';
@@ -602,17 +622,20 @@ function tip(c,e){const t=$('tip');if(!inG(c[0],c[1])){t.hidden=true;return}cons
  if(rand69[k]&&blocked[k]!==2)s=(s?s+' · ':'')+'Luftbild hier von 1969, nicht 1959';
  if(!s){t.hidden=true;return}t.hidden=false;t.textContent=s;t.style.left=e.point.x+16+'px';t.style.top=e.point.y+12+'px'}
 function bind(){map.on('mousemove',onMove);map.on('mouseout',()=>{$('tip').hidden=true;drawPrev(null);map.triggerRepaint()});
- bindPointer();
+ bindPointer();tuneNav();
  map.on('click',e=>{if(tool)return;const c=cellAt(e);if(!inG(c[0],c[1]))return;const lh=lineAt(c);if(lh&&(view==='bus'||!S.bld[idx(c[0],c[1])])){selectLine(lh);return}const id=S.bld[idx(c[0],c[1])];select(id?S.B.find(b=>b.id===id):null)});
  document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key;
   if(k==='Escape'){if(tool&&(gst||tool.stops&&tool.stops.length))cancelGesture();else{setTool(null);select(null)}}
   else if((k==='c'||k==='C')&&tool&&tool.k==='road'){setCurve(!tool.curve)}else if(k==='Enter'&&tool&&tool.k==='line'){e.preventDefault();finishLine()}else if(k===' '){e.preventDefault();setSpeed(speed?0:1)}else if(k==='1'||k==='2'||k==='3')setSpeed(+k);
   else if(k==='r'||k==='R'){if(tool&&tool.k==='serv'){tool.rot=!tool.rot;if(hover)drawPrev(planFor(tool,hover,hover));map.triggerRepaint()}}
-  else if('wasd'.includes(k.toLowerCase())&&k.length===1){const v={w:[0,-120],s:[0,120],a:[-120,0],d:[120,0]}[k.toLowerCase()];map.panBy(v,{duration:150})}
-  else if(k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight'){const v={ArrowUp:[0,-120],ArrowDown:[0,120],ArrowLeft:[-120,0],ArrowRight:[120,0]}[k];map.panBy(v,{duration:150})}
-  else if(k==='q'||k==='Q')map.easeTo({bearing:map.getBearing()-15,duration:200});else if(k==='e'||k==='E')map.easeTo({bearing:map.getBearing()+15,duration:200})
+  else if(NAVK[k.length===1?k.toLowerCase():k]){if(!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();held.add(k.length===1?k.toLowerCase():k)}}
   else if(k==='b'||k==='B')setTool(TOOLS.find(t=>t.id==='bull'))});
- document.addEventListener('keydown',e=>{if(e.key===' '&&tool)map.dragPan.enable()});document.addEventListener('keyup',e=>{if(e.key===' '&&tool)map.dragPan.disable()})}
+ document.addEventListener('keyup',e=>{const k=e.key;held.delete(k.length===1?k.toLowerCase():k);if(k==='Shift')held.delete('shift')});addEventListener('blur',()=>held.clear());
+ // Mittlere Maustaste verschiebt immer, auch mit Werkzeug
+ {const cv=map.getCanvasContainer();let mm=null;cv.addEventListener('pointerdown',e=>{if(e.button===1){e.preventDefault();mm=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)}});
+  cv.addEventListener('pointermove',e=>{if(!mm)return;map.panBy([mm[0]-e.clientX,mm[1]-e.clientY],{duration:0});mm=[e.clientX,e.clientY]});
+  cv.addEventListener('pointerup',e=>{if(e.button===1)mm=null});cv.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()})}
+ document.addEventListener('keydown',e=>{if(e.key===' '&&tool)map.dragPan.enable(PANOPT)});document.addEventListener('keyup',e=>{if(e.key===' '&&tool)map.dragPan.disable()})}
 // ---------- Werkzeuge ----------
 const TOOLS=[
  {id:'road1',cat:'Straßen',k:'road',v:1,n:'Straße',d:'40.000 DM je 10 m',hint:'Ziehen, oder Anfang und Ende klicken; Weiterklicken setzt die Straße fort. Sie rastet an Straßen, am Rand und an runden Winkeln ein (Umschalt: frei). C wechselt zu geschwungen. Ans Berliner Netz kommt sie nur über den Rand des Spielfelds (weiße Linie).'},
@@ -914,7 +937,7 @@ function dayStep(trips){S.day+=1;for(const b of S.B)if(b.bt>0&&--b.bt===0){dirty
  chron()}
 function fastForward(days){// nur für Tests: rechnet ohne Zeichnen weiter, im Hauptthread
  newEpoch();wSync=1;for(let d=0;d<days;d++){if(dirty.conn){connectivity();dirty.conn=0;dirty.cov=1}if(dirty.cov){coverage();dirty.cov=0;dirty.zones=1}if(dirty.zones){rebuildCand();dirty.zones=0;dirty.zd=1}dayStep(false)}wSync=0;if(dirty.zd){dirty.zones=1;dirty.zd=0}}
-function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(held.size)navStep(dt);
  if(dirty.conn){connectivity();dirty.conn=0;dirty.cov=1;dirty.zones=1;dirty.roads=1}
  if(dirty.cov){requestCov();dirty.cov=0}
  if(dirty.zones){rebuildCand();drawZones();dirty.zones=0}
