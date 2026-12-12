@@ -24,7 +24,7 @@ aside h2{font:600 12px Inter;text-transform:uppercase;letter-spacing:.06em;color
 ol{margin:0;padding-left:22px;font-size:13px}li{padding:2px 0}li button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:13px}
 .btn{border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:8px;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer;margin:0 4px 6px 0}
 .btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.good{color:var(--ok);font-weight:600}.badv{color:var(--bad);font-weight:600}
+.good{color:var(--ok);font-weight:600}.tag{font-size:11px;border:1px solid var(--rule);border-radius:99px;padding:0 6px;color:var(--mute)}.badv{color:var(--bad);font-weight:600}
 #status{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--rule)}
 textarea{width:100%;height:90px;font:11px ui-monospace,monospace}
 select{font:inherit;font-size:13px}
@@ -42,8 +42,9 @@ select{font:inherit;font-size:13px}
  <aside>
   <div id="status">Lade Bilder …</div>
   <h2>So geht es</h2>
-  <p class="mute" style="margin:0">Gut sind Straßenkreuzungen und Wegeecken, die es 1953 schon gab: in den Siedlungen von Britz, Buckow und Rudow, an alten Landstraßen und an der Bahn. Felder taugen nicht, die wurden jedes Jahr anders bestellt.<br><br>Ziel: 12 bis 15 Paare, <b>über das ganze Quadrat verteilt</b>, auch in die Ecken und an den Nordrand. Ab 4 Paaren zeigt die Seite, wo der Partnerpunkt etwa liegen müsste (gestrichelter Kreis), und rechnet die Abweichung jedes Paars. Ein Paar mit großer Abweichung ist meist verwechselt.</p>
+  <p class="mute" style="margin:0">Gut sind Straßenkreuzungen und Wegeecken, die es 1953 schon gab und heute noch gibt: in den Siedlungen von Britz, Buckow und Rudow, an alten Landstraßen und an der Bahn. Nicht geeignet: Felder und Baumreihen zwischen Feldern, die sind heute meist überbaut.<br><br>Ziel: <b>14 Paare, davon je 5 in den schraffierten Lücken im Norden und Süden</b>, der Rest verteilt. Das Bild 1953 ist ein Panorama und zu den Seiten hin stark verzerrt; der gestrichelte Kreis zeigt nur ungefähr, wo der Partner liegt.<br><br>Jedes Paar wird gegen alle anderen geprüft (Kreuzprobe in Metern). Rot umrandete Paare passen nicht zu den übrigen: meist sind links und rechts nicht dieselbe Stelle.</p>
   <h2>Rechts zeigen</h2>
+  <label style="display:block;font-size:13px;margin:0 0 6px"><input type="checkbox" id="gapT" checked> Lücken von 1959 schraffiert zeigen (dort werden Paare gebraucht)</label>
   <select id="refSel"><option value="../lb_2025.jpg">Orthofoto 2025</option><option value="../lb_1959.jpg">Luftbild 1959 (lückenhaft)</option><option value="../lb_1969.jpg">Luftbild 1969</option></select>
   <h2>Paare</h2>
   <ol id="list"></ol>
@@ -63,20 +64,22 @@ const UTM=(x,y)=>[394180+x,5810890-y];
 const KEY='gs-passpunkte-1953';
 let P=JSON.parse(localStorage.getItem(KEY)||'[]'); // [{l:[u,v]|null, r:[x,y]|null}]
 const V={L:{c:document.getElementById('cL'),img:new Image(),s:.15,x:0,y:0},R:{c:document.getElementById('cR'),img:new Image(),s:.3,x:0,y:0}};
-let H=null,Hi=null,hover=null,drag=null;
+let H=null,Hi=null,hover=null,drag=null,LOO=[],RES=[];
 function save(){localStorage.setItem(KEY,JSON.stringify(P))}
-// ---------- Homographie (normierte DLT, h33=1) ----------
+// ---------- Entzerrung ----------
+// Das Bild 1953 ist eine Panoramaaufnahme: zum linken und rechten Rand hin wird es stark gestaucht. Eine einfache
+// Projektion passt daher nicht. Stattdessen ein Polynom in beide Richtungen, dessen Grad mit der Zahl der Paare wächst.
 function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];if(Math.abs(A[i][i])<1e-12)return null;
  for(let j=i+1;j<n;j++){const f=A[j][i]/A[i][i];for(let k=i;k<n;k++)A[j][k]-=f*A[i][k];b[j]-=f*b[i]}}const x=new Array(n);for(let i=n-1;i>=0;i--){let s=b[i];for(let k=i+1;k<n;k++)s-=A[i][k]*x[k];x[i]=s/A[i][i]}return x}
-function norm(pts){let mx=0,my=0;pts.forEach(p=>{mx+=p[0];my+=p[1]});mx/=pts.length;my/=pts.length;let d=0;pts.forEach(p=>d+=Math.hypot(p[0]-mx,p[1]-my));d=d/pts.length||1;const s=Math.SQRT2/d;return[[s,0,-s*mx],[0,s,-s*my],[0,0,1]]}
-const mul=(A,B)=>A.map((r,i)=>B[0].map((_,j)=>r.reduce((a,_,k)=>a+A[i][k]*B[k][j],0)));
-const ap=(M,p)=>{const w=M[2][0]*p[0]+M[2][1]*p[1]+M[2][2];return[(M[0][0]*p[0]+M[0][1]*p[1]+M[0][2])/w,(M[1][0]*p[0]+M[1][1]*p[1]+M[1][2])/w]};
-function inv3(m){const[a,b,c]=m[0],[d,e,f]=m[1],[g,h,i]=m[2];const A=e*i-f*h,B=-(d*i-f*g),C=d*h-e*g,D=-(b*i-c*h),E=a*i-c*g,F=-(a*h-b*g),G=b*f-c*e,Hh=-(a*f-c*d),I=a*e-b*d,det=a*A+b*B+c*C;return[[A/det,D/det,G/det],[B/det,E/det,Hh/det],[C/det,F/det,I/det]]}
-function fit(pairs){if(pairs.length<4)return null;const a=pairs.map(p=>p.l),b=pairs.map(p=>p.r);const Ta=norm(a),Tb=norm(b);const A=[],y=[];
- pairs.forEach((p,i)=>{const[u,v]=ap(Ta,a[i]),[x,w]=ap(Tb,b[i]);A.push([u,v,1,0,0,0,-u*x,-v*x]);y.push(x);A.push([0,0,0,u,v,1,-u*w,-v*w]);y.push(w)});
- // kleinste Quadrate: Normalengleichungen
- const N=Array.from({length:8},()=>new Array(8).fill(0)),r=new Array(8).fill(0);for(let k=0;k<A.length;k++)for(let i=0;i<8;i++){r[i]+=A[k][i]*y[k];for(let j=0;j<8;j++)N[i][j]+=A[k][i]*A[k][j]}
- const h=solve(N,r);if(!h)return null;const Hn=[[h[0],h[1],h[2]],[h[3],h[4],h[5]],[h[6],h[7],1]];return mul(inv3(Tb),mul(Hn,Ta))}
+// Glieder je Stufe: affin; + Quer-Krümmung (Panorama); + dritte Ordnung
+const TERMS=[[[0,0],[1,0],[0,1]],[[0,0],[1,0],[0,1],[2,0],[1,1]],[[0,0],[1,0],[0,1],[2,0],[1,1],[0,2],[3,0],[2,1]]];
+function stage(n){return n>=12?2:n>=7?1:0}
+function poly(src,dst,st){const T=TERMS[st];if(src.length<T.length+1)return null;let mx=0,my=0;src.forEach(p=>{mx+=p[0];my+=p[1]});mx/=src.length;my/=src.length;let sc=0;src.forEach(p=>sc=Math.max(sc,Math.abs(p[0]-mx),Math.abs(p[1]-my)));sc=sc||1;
+ const f=p=>{const u=(p[0]-mx)/sc,v=(p[1]-my)/sc;return T.map(([a,b])=>u**a*v**b)};const n=T.length,N=Array.from({length:n},()=>new Array(n).fill(0)),bx=new Array(n).fill(0),by=new Array(n).fill(0);
+ src.forEach((p,k)=>{const r=f(p);for(let i=0;i<n;i++){bx[i]+=r[i]*dst[k][0];by[i]+=r[i]*dst[k][1];for(let j=0;j<n;j++)N[i][j]+=r[i]*r[j]}});
+ const cx=solve(N.map(r=>r.slice()),bx.slice()),cy=solve(N.map(r=>r.slice()),by.slice());if(!cx||!cy)return null;return p=>{const r=f(p);let x=0,y=0;for(let i=0;i<n;i++){x+=r[i]*cx[i];y+=r[i]*cy[i]}return[x,y]}}
+function fit(pairs,st){if(pairs.length<4)return null;st=st==null?stage(pairs.length):st;const f=poly(pairs.map(p=>p.l),pairs.map(p=>p.r),st),b=poly(pairs.map(p=>p.r),pairs.map(p=>p.l),st);return f&&b?{f,b,st}:null}
+const ap=(M,p)=>M(p);
 // ---------- Darstellung ----------
 const COL=['#ffd84a','#4ad8ff','#c9a0ff','#9cff4a','#ffffff','#7aa8ff'];
 function sizeC(v){const r=v.c.getBoundingClientRect(),d=devicePixelRatio||1;v.c.width=r.width*d;v.c.height=r.height*d;v.d=d}
@@ -85,8 +88,10 @@ function toImg(v,e){const r=v.c.getBoundingClientRect();return[(e.clientX-r.left
 function draw(k){const v=V[k],x=v.c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.fillStyle='#222';x.fillRect(0,0,v.c.width,v.c.height);
  x.setTransform(v.s*v.d,0,0,v.s*v.d,v.x*v.d,v.y*v.d);x.imageSmoothingEnabled=v.s<2;if(v.img.complete)x.drawImage(v.img,0,0);x.setTransform(1,0,0,1,0,0);
  // Umriss des Spielfelds im linken Bild, sobald eine Entzerrung da ist
- if(k==='L'&&Hi){x.strokeStyle='rgba(255,255,255,.8)';x.setLineDash([8,6]);x.lineWidth=1.5;x.beginPath();[[0,0],[2960,0],[2960,2240],[0,2240]].forEach((p,i)=>{const q=toScr(v,ap(Hi,p));i?x.lineTo(...q):x.moveTo(...q)});x.closePath();x.stroke();x.setLineDash([])}
- P.forEach((p,i)=>{const q=k==='L'?p.l:p.r;if(!q)return;const[sx,sy]=toScr(v,q),c=(p.l&&p.r)?COL[i%COL.length]:'#ff6a1a',R=9*v.d;
+ if(k==='L'&&Hi){x.strokeStyle='rgba(255,255,255,.8)';x.setLineDash([8,6]);x.lineWidth=1.5;x.beginPath();const bd=[];for(let t=0;t<=20;t++)bd.push([t*148,0]);for(let t=0;t<=20;t++)bd.push([2960,t*112]);for(let t=20;t>=0;t--)bd.push([t*148,2240]);for(let t=20;t>=0;t--)bd.push([0,t*112]);bd.forEach((p,i)=>{const q=toScr(v,Hi(p));i?x.lineTo(...q):x.moveTo(...q)});x.closePath();x.stroke();x.setLineDash([])}
+ if(k==='R'&&GAP&&showGap){x.setTransform(v.s*v.d*4,0,0,v.s*v.d*4,v.x*v.d,v.y*v.d);x.imageSmoothingEnabled=false;x.drawImage(GAP,0,0);x.setTransform(1,0,0,1,0,0)}
+ P.forEach((p,i)=>{const q=k==='L'?p.l:p.r;if(!q)return;const[sx,sy]=toScr(v,q),c=(p.l&&p.r)?COL[i%COL.length]:'#ff6a1a',R=9*v.d,fi=P.filter(z=>z.l&&z.r).indexOf(p),bad=fi>=0&&isBad(LOO[fi]);
+  if(bad){x.strokeStyle='#e0302a';x.lineWidth=4*v.d;x.beginPath();x.arc(sx,sy,R+6*v.d,0,7);x.stroke()}
   x.lineWidth=2*v.d;x.strokeStyle='#000';x.beginPath();x.arc(sx,sy,R,0,7);x.moveTo(sx-R*1.6,sy);x.lineTo(sx+R*1.6,sy);x.moveTo(sx,sy-R*1.6);x.lineTo(sx,sy+R*1.6);x.stroke();
   x.strokeStyle=c;x.lineWidth=1.2*v.d;x.stroke();x.font=`600 ${12*v.d}px Inter,sans-serif`;x.fillStyle='#000';x.fillText(i+1,sx+R+3*v.d+1,sy-R+1);x.fillStyle=c;x.fillText(i+1,sx+R+3*v.d,sy-R)});
  // Vorhersage des Partnerpunkts
@@ -112,16 +117,27 @@ function place(k,p){const key=k==='L'?'l':'r',last=P[P.length-1];
  // zum erwarteten Partner schwenken
  const cur=P[P.length-1];if(H&&!(cur.l&&cur.r)){const o=k==='L'?'R':'L',v=V[o],q=k==='L'?ap(H,p):ap(Hi,p),r=v.c.getBoundingClientRect();v.x=r.width/2-q[0]*v.s;v.y=r.height/2-q[1]*v.s}
  changed()}
-function changed(){save();const full=P.filter(p=>p.l&&p.r);H=fit(full);Hi=H?inv3(H):null;list();drawAll()}
-function list(){const full=P.filter(p=>p.l&&p.r);let rms=0,n=0;
+function changed(){save();const full=P.filter(p=>p.l&&p.r);const M=fit(full);H=M?M.f:null;Hi=M?M.b:null;
+ // Kreuzprobe: jedes Paar mit dem Modell aus allen anderen vorhersagen (gleiche Stufe)
+ RES=full.map(p=>{if(!M)return null;const q=M.f(p.l);return Math.hypot(q[0]-p.r[0],q[1]-p.r[1])});
+ LOO=full.map(p=>{if(!M)return null;const o=fit(full.filter(q=>q!==p),M.st);if(!o)return null;const q=o.f(p.l);return Math.hypot(q[0]-p.r[0],q[1]-p.r[1])});list();drawAll()}
+// „passt nicht“ nur, wenn das Paar ohne sich schlecht vorhergesagt wird UND auch im Gesamtmodell deutlich absteht
+// (ein richtiges Paar am Rand wird ohne sich auch schlecht vorhergesagt, liegt im Gesamtmodell aber gut)
+const medOf=a=>{const v=a.filter(x=>x!=null).sort((x,y)=>x-y);return v.length?v[v.length>>1]:0};
+function isBad(e){if(e==null)return false;const i=LOO.indexOf(e),r=RES[i];return e>Math.max(40,3*medOf(LOO))&&r!=null&&r>Math.max(15,2.5*medOf(RES))}
+function inGap(r){if(!GAPD)return false;const x=Math.floor(r[0]/4),y=Math.floor(r[1]/4);return x>=0&&y>=0&&x<GAPW&&y<GAPH&&GAPD[(y*GAPW+x)*4+3]>0}
+function list(){const full=P.filter(p=>p.l&&p.r);const st=H?fit(full).st:0;
  document.getElementById('list').innerHTML=P.map((p,i)=>{let s='';if(!(p.l&&p.r))s=' <span class="mute">wartet auf '+(p.l?'rechts':'links')+'</span>';
-  else if(H&&full.length>=5){// Abweichung ohne dieses Paar (Kreuzprobe)
-   const others=full.filter(q=>q!==p),Hx=fit(others);if(Hx){const q=ap(Hx,p.l),e=Math.hypot(q[0]-p.r[0],q[1]-p.r[1]);rms+=e*e;n++;s=` <span class="${e<8?'good':e<20?'':'badv'}">${e.toFixed(1)} m</span>`}}
-  return`<li>${s||' gesetzt'} <button type="button" data-del="${i}" aria-label="Paar ${i+1} löschen">löschen</button></li>`}).join('');
- const st=document.getElementById('status');
- if(full.length<4)st.innerHTML=`<b>${full.length} von mindestens 4 Paaren.</b> Danach hilft die Seite beim Finden.`;
- else if(full.length<12)st.innerHTML=`<b>${full.length} Paare.</b> ${n?'Mittlere Abweichung (Kreuzprobe) '+Math.sqrt(rms/n).toFixed(1)+' m. ':''}Noch ${12-full.length} weitere, gern am Rand.`;
- else st.innerHTML=`<b class="good">${full.length} Paare – das reicht.</b> Mittlere Abweichung ${n?Math.sqrt(rms/n).toFixed(1):'–'} m. Jetzt „Kopieren“ und in den Chat einfügen.`;
+  else{const fi=full.indexOf(p),e=LOO[fi];const g=inGap(p.r)?' <span class="tag">Lücke</span>':'';
+   s=e==null?' gesetzt'+g:` <span class="${isBad(e)?'badv':e<15?'good':''}">${e.toFixed(0)} m</span>${isBad(e)?' <b class="badv">prüfen</b>':''}${g}`}
+  return`<li>${s} <button type="button" data-del="${i}" aria-label="Paar ${i+1} löschen">löschen</button></li>`}).join('');
+ const el=document.getElementById('status'),v=LOO.filter(x=>x!=null),med=v.length?v.slice().sort((a,b)=>a-b)[v.length>>1]:null,nb=LOO.filter(isBad).length;
+ const nN=full.filter(p=>inGap(p.r)&&p.r[1]<1120).length,nS=full.filter(p=>inGap(p.r)&&p.r[1]>=1120).length;
+ const gapTxt=`In den Lücken von 1959: <b>${nN}</b> im Norden, <b>${nS}</b> im Süden (Ziel je 5).`;
+ const ready=full.length>=14&&nN>=5&&nS>=5&&!nb&&med!=null&&med<25;
+ el.innerHTML=(full.length<4?`<b>${full.length} von mindestens 4 Paaren.</b> Danach hilft die Seite beim Finden.`
+  :`<b class="${ready?'good':''}">${full.length} Paare${ready?' – das reicht.':'.'}</b> ${med!=null?'Kreuzprobe im Mittel '+med.toFixed(0)+' m. ':''}${nb?`<b class="badv">${nb} Paar${nb>1?'e':''} passt nicht</b> (rot umrandet): meist links und rechts nicht dieselbe Stelle. Nachziehen oder löschen. `:''}`)
+  +'<br>'+gapTxt+(ready?' Jetzt „Kopieren“ und in den Chat einfügen.':full.length>=4?' Ziel: 14 Paare, Kreuzprobe unter 25 m.':'');
  document.getElementById('out').value=JSON.stringify({bild:'1953_22_7_9_pan',links:'Rohbildpixel (Spalte, Zeile)',rechts:'EPSG:25833 (Ost, Nord)',paare:full.map(p=>{const a=RAW(...p.l),b=UTM(...p.r);return[+a[0].toFixed(1),+a[1].toFixed(1),+b[0].toFixed(1),+b[1].toFixed(1)]})})}
 document.getElementById('list').onclick=e=>{const b=e.target.closest('[data-del]');if(b){P.splice(+b.dataset.del,1);changed()}};
 document.getElementById('undo').onclick=()=>{const l=P[P.length-1];if(!l)return;if(l.l&&l.r)l.r=null;else P.pop();changed()};
@@ -131,10 +147,19 @@ document.getElementById('dl').onclick=()=>{const a=document.createElement('a');a
 document.getElementById('refSel').onchange=e=>{V.R.img.src=e.target.value;document.getElementById('labR').textContent=e.target.selectedOptions[0].textContent+', lagerichtig'};
 document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>zoomAt(b.dataset.z[0],b.dataset.z[1]==='+'?1.5:.67));
 function fitView(k){const v=V[k],r=v.c.getBoundingClientRect();if(!v.img.width)return;v.s=Math.min(r.width/v.img.width,r.height/v.img.height);v.x=(r.width-v.img.width*v.s)/2;v.y=(r.height-v.img.height*v.s)/2}
+// Lücken des Luftbilds 1959: vom Rand her zusammenhängende Flächen ohne Bilddaten (wie im Spiel), in Viertelauflösung
+let GAP=null,GAPD=null,GAPW=740,GAPH=560,showGap=true;
+(()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=GAPW;c.height=GAPH;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,GAPW,GAPH);const d=x.getImageData(0,0,GAPW,GAPH),a=d.data;
+ const bg=k=>{const v=a[k*4];return Math.abs(a[k*4+1]-v)<6&&Math.abs(a[k*4+2]-v)<6&&(v<36||v>=208&&v<=220)},seen=new Uint8Array(GAPW*GAPH),q=[];
+ for(let i=0;i<GAPW;i++)q.push(i,(GAPH-1)*GAPW+i);for(let j=0;j<GAPH;j++)q.push(j*GAPW,j*GAPW+GAPW-1);
+ while(q.length){const k=q.pop();if(seen[k]||!bg(k))continue;seen[k]=1;const i=k%GAPW;if(i>0)q.push(k-1);if(i<GAPW-1)q.push(k+1);if(k>=GAPW)q.push(k-GAPW);if(k<GAPW*(GAPH-1))q.push(k+GAPW)}
+ for(let k=0;k<GAPW*GAPH;k++){const s=seen[k],i=k%GAPW,j=(k/GAPW)|0,h=((i+j)%10)<2;a[k*4]=90;a[k*4+1]=170;a[k*4+2]=255;a[k*4+3]=s?(h?150:55):0}
+ x.putImageData(d,0,0);GAP=c;GAPD=a;changed()};im.src='../lb_1959.jpg'})();
+document.getElementById('gapT').onchange=e=>{showGap=e.target.checked;drawAll()};
 let loaded=0;for(const k of['L','R']){V[k].img.onload=()=>{if(!V[k].ready){V[k].ready=1;fitView(k);if(++loaded===2)changed()}drawAll()};bind(k)}
 V.L.img.src='lb1953_7_9.jpg';V.R.img.src='../lb_2025.jpg';
 addEventListener('resize',()=>{sizeC(V.L);sizeC(V.R);drawAll()});sizeC(V.L);sizeC(V.R);
-window.PP={get P(){return P},get H(){return H},place,changed};
+window.PP={get P(){return P},get H(){return H},get LOO(){return LOO},place,changed,inGap:r=>inGap(r)};
 </script>
 </body>
 </html>
