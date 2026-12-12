@@ -159,6 +159,15 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
 .lz3 .lbl.ort{display:none}.nolbl .lbl{display:none!important}
 @media (max-width:1250px){#nav button.pv small{display:none}#nav button.pv{height:36px;width:36px}}
 @media (max-width:900px){#nav{bottom:118px!important}body.pc #nav{display:none!important}#navHelp{left:10px;bottom:170px!important}}
+
+/* Untere Leisten: gleiche Grundlinie, gleiche Höhe */
+:root{--barH:62px}
+#bot{bottom:12px!important}#dock{padding:5px!important;min-height:var(--barH)}#cats button{height:50px;justify-content:center}
+#viewBox{bottom:12px!important}#viewBox summary{height:calc(var(--barH) - 2px);padding:0 14px!important}
+#nav{bottom:12px!important;height:var(--barH);align-items:center!important;padding:5px!important}#nav button,#nav button.pv{height:50px!important}
+#navHelp{bottom:calc(var(--barH) + 22px)!important}
+#navHelp .src{margin:12px 0 0;padding-top:10px;border-top:1px solid var(--rule);font-size:11.5px;color:var(--mute);line-height:1.5}
+@media (max-width:900px){#nav{bottom:calc(var(--barH) + 22px)!important}}
 /* Hinweise */
 #tip{position:fixed;pointer-events:none;background:rgba(18,20,26,.94);color:#fff;font-size:12px;line-height:1.4;padding:6px 9px;border-radius:8px;z-index:9;max-width:280px;box-shadow:0 6px 18px rgba(0,0,0,.25)}#tip .bad{color:#ff9a8f}#tip b{font-weight:600}
 #toast{position:fixed;top:calc(var(--topH,58px) + 24px);left:50%;transform:translate(-50%,-8px);background:rgba(18,20,26,.94);color:#fff;padding:9px 16px;border-radius:12px;font-size:13px;line-height:1.4;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;max-width:min(520px,calc(100vw - 40px));text-align:center;z-index:8;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -249,6 +258,7 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
   <p>Das Luftbild von 1959 deckt das Spielfeld nicht ganz ab. Die Ränder im Norden und Süden (jenseits der gestrichelten Linie) zeigen deshalb das Luftbild von 1969: Dort sind schon Häuser und Baustellen zu sehen, auch der Gropiusstadt, die es 1960 noch nicht gab. Gesperrt sind im Spiel trotzdem nur die Häuser, die 1959 schon standen.</p>
   <p>Die Häuser von 1959 sind die Grundrisse aus ALKIS (heutiger Stand), hochgezogen auf ihre Geschosszahl, ohne echte Fassaden. Welche 1959 schon standen, ist teils belegt (Baujahr bis 1959 aus Luftbild-Datierung oder Denkmalliste), meist aber aus dem Luftbild von 1959 geschätzt: Wo das Baujahr unsicher ist, zählt ein kleines oder niedriges Haus als Bestand, wenn das Luftbild an der Stelle Bebauung zeigt. Häuser, die damals standen und später abgerissen wurden, fehlen, weil ALKIS sie nicht mehr kennt.</p>
   <p>Echt sind die Luftbilder von 1959 und 1969, die Grundrisse der Häuser, die Umrisse in der Ansicht „Echte Bebauung“ samt ihren Baujahr-Zeiträumen und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
+  <p>Die Einfärbung des Luftbilds (Acker gelblich bis braun, Gärten und Siedlung hellgrün, Bäume und Wald dunkelgrün) ist eine Deutung: geschätzt aus Helligkeit und Körnung des Schwarz-Weiß-Bildes, nicht aus Quellen. Wie es 1959 wirklich aussah, zeigt sie nicht; sie hilft nur, Flächen zu unterscheiden. Abschalten im Feld „Ansicht“.</p>
   <p>Straßennamen stehen nur an Straßen, an denen mindestens zwei Häuser mit belegtem Baujahr bis 1959 stehen; so ist gesichert, dass es die Straße damals gab. Es sind die heutigen Namen aus dem Berliner Straßennetz (Detailnetz), 1959 können manche anders geheißen haben. Ortsteile (Britz, Buckow, Rudow) mit heutigen Grenzen aus ALKIS; die Gropiusstadt ist nicht beschriftet, weil es sie 1960 noch nicht gab. Ein- und ausschalten im Feld „Ansicht“.</p>
   <p>Alles andere ist Spiel: Aufgaben, Stufen, Ereignisse, Haushalte und Lebensphasen, Kosten, Steuern, Nachfrage, Bauformen, Zufriedenheit und Verkehr sind ausgedacht und sagen nichts über die echte Planung der Gropiusstadt. Die echte Bebauung zeigt die Karte.</p></details>
   </section>
@@ -287,7 +297,8 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
  <dt>Kippen</dt><dd>rechte Maustaste ziehen (hoch/runter) · <kbd>T</kbd><kbd>G</kbd> halten</dd>
  <dt>Schneller</dt><dd><kbd>Umschalt</kbd> dazu halten</dd>
  <dt>Bauen</dt><dd>Werkzeug unten wählen, ziehen oder klicken · <kbd>Esc</kbd> beendet</dd>
- <dt>Zeit</dt><dd><kbd>Leertaste</kbd> Pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tempo</dd></dl></div>
+ <dt>Zeit</dt><dd><kbd>Leertaste</kbd> Pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tempo</dd></dl>
+ <p class="src">Quellen: Luftbild 1959, Ränder 1969, Orthofoto, ALKIS, Detailnetz: Geoportal Berlin, DL-DE-Zero 2.0. Einfärbung des Luftbilds: Deutung aus Helligkeit und Körnung, nicht historisch.</p></div>
 <div id="vign"></div>
 <div id="tip" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>

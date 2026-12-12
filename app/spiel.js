@@ -61,14 +61,26 @@ function refreshBest(){const gone=new Set(S&&S.gone||[]);for(const o of BEST){o.
 // Putz- und Dachtöne der 1950er, als Farbe, nicht als Fassade (Fenster wären erfunden)
 const hx=h=>[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255],BWALL=[0xe8dcc4,0xdccfb4,0xd6c9ad,0xe2d6c6,0xcdbfa6,0xe6d2b0,0xd2c6b8,0xc9b79c].map(hx),BROOF=[0x4d3a33,0x5a3d32,0x45403c,0x553229,0x3f3d3b].map(hx);
 // Luftbild als Bodenplatte im 3D-Renderer: mit Mipmaps und anisotroper Filterung bleibt es auch schräg und in Bewegung ruhig.
-let lbCanvas=null,photoMesh=null;
+let lbCanvas=null,lbTint=null,photoMesh=null,tintOn=true;
+// Einfärbung als Deutung: aus Helligkeit und Körnung des Luftbilds geschätzt, nicht aus Quellen.
+// glatt = Acker (hell: Getreide/Stoppel, dunkel: Erde), körnig = Gärten und Siedlung, körnig und dunkel = Bäume und Wald.
+function tintLand(d,W,H){const a=d.data,n=W*H,L=new Float32Array(n),Gr=new Float32Array(n);for(let i=0;i<n;i++)L[i]=(a[i*4]+a[i*4+1]+a[i*4+2])/3;
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;Gr[i]=Math.min(60,Math.abs(L[i+1]-L[i-1])+Math.abs(L[i+W]-L[i-W]))}
+ const box=(S,r)=>{const T=new Float32Array(n),O=new Float32Array(n),k=2*r+1;for(let y=0;y<H;y++){let s=0;const o=y*W;for(let x=-r;x<=r;x++)s+=S[o+Math.min(W-1,Math.max(0,x))];for(let x=0;x<W;x++){T[o+x]=s/k;s+=S[o+Math.min(W-1,x+r+1)]-S[o+Math.max(0,x-r)]}}
+  for(let x=0;x<W;x++){let s=0;for(let y=-r;y<=r;y++)s+=T[Math.min(H-1,Math.max(0,y))*W+x];for(let y=0;y<H;y++){O[y*W+x]=s/k;s+=T[Math.min(H-1,y+r+1)*W+x]-T[Math.max(0,y-r)*W+x]}}return O};
+ const Tx=box(Gr,6),M=box(L,7),ss=(e0,e1,v)=>{const t=Math.min(1,Math.max(0,(v-e0)/(e1-e0)));return t*t*(3-2*t)};
+ const WHEAT=[214,198,150],SOIL=[158,138,104],GARD=[146,162,118],WOOD=[78,102,70];
+ for(let i=0;i<n;i++){if(!a[i*4+3])continue;const wt=ss(15,30,Tx[i]),wd=ss(105,65,M[i]),bf=ss(60,190,M[i]),C=[0,0,0];
+  for(let c=0;c<3;c++){const fld=SOIL[c]+(WHEAT[c]-SOIL[c])*bf,grn=GARD[c]+(WOOD[c]-GARD[c])*wd;C[c]=fld+(grn-fld)*wt}
+  const l=L[i]/255,m=(C[0]+C[1]+C[2])/3;for(let c=0;c<3;c++){const col=C[c]/m*L[i];a[i*4+c]=L[i]+(col-L[i])*.5}}}
+function setTint(v){tintOn=v;if(photoMesh){photoMesh.material.map=v&&lbTint?photoMesh.userData.t2:photoMesh.userData.t1;photoMesh.material.color.setHex(v?0xfaf3e8:0xf4e6cf);photoMesh.material.needsUpdate=true;map.triggerRepaint()}const b=document.querySelector('[data-tint]');if(b)b.setAttribute('aria-pressed',v)}
 function sharpen(d,W,H){const a=d.data,n=W*H,L=new Float32Array(n),B=new Float32Array(n),T=new Float32Array(n),r=2,k=2*r+1;
  for(let i=0;i<n;i++)L[i]=(a[i*4]+a[i*4+1]+a[i*4+2])/3;
  for(let y=0;y<H;y++){let s=0;const o=y*W;for(let x=-r;x<=r;x++)s+=L[o+Math.min(W-1,Math.max(0,x))];for(let x=0;x<W;x++){T[o+x]=s/k;s+=L[o+Math.min(W-1,x+r+1)]-L[o+Math.max(0,x-r)]}}
  for(let x=0;x<W;x++){let s=0;for(let y=-r;y<=r;y++)s+=T[Math.min(H-1,Math.max(0,y))*W+x];for(let y=0;y<H;y++){B[y*W+x]=s/k;s+=T[Math.min(H-1,y+r+1)*W+x]-T[Math.max(0,y-r)*W+x]}}
  for(let i=0;i<n;i++){if(!a[i*4+3])continue;const dl=(L[i]-B[i])*.7;for(let c=0;c<3;c++){const v=(a[i*4+c]+dl-128)*1.1+134;a[i*4+c]=v<0?0:v>255?255:v}}}
-function photoPlane(){if(!lbCanvas||!grp||photoMesh)return;const t=new T3.CanvasTexture(lbCanvas);t.anisotropy=16;t.colorSpace=T3.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T3.LinearMipmapLinearFilter;
- photoMesh=new T3.Mesh(new T3.PlaneGeometry(GW*CS,GH*CS),new T3.MeshBasicMaterial({map:t,color:0xf4e6cf,alphaTest:.5,toneMapped:false}));photoMesh.position.set(GW*CS/2,GH*CS/2,0);photoMesh.renderOrder=-2;grp.add(photoMesh);map.triggerRepaint()}
+function photoPlane(){if(!lbCanvas||!grp||photoMesh)return;const mkT=cv=>{const t=new T3.CanvasTexture(cv);t.anisotropy=16;t.colorSpace=T3.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T3.LinearMipmapLinearFilter;return t},t=mkT(lbCanvas);
+ photoMesh=new T3.Mesh(new T3.PlaneGeometry(GW*CS,GH*CS),new T3.MeshBasicMaterial({map:t,color:0xf4e6cf,alphaTest:.5,toneMapped:false}));photoMesh.position.set(GW*CS/2,GH*CS/2,0);photoMesh.renderOrder=-2;photoMesh.userData={t1:t,t2:lbTint?mkT(lbTint):t};grp.add(photoMesh);setTint(tintOn)}
 function buildBestMesh(){// Grundrisse schlicht hochgezogen (Höhe aus ALKIS), ohne ausgedachte Fassaden
  const P=[],Nn=[],Ccol=[];for(const o of BEST){const sh=new T3.Shape(o.poly.map(q=>new T3.Vector2(q[0],q[1])));const g=new T3.ExtrudeGeometry(sh,{depth:o.h,bevelEnabled:false});
   const a=g.attributes.position.array,nm=g.attributes.normal.array;o.r=[P.length/3,a.length/3];for(let i=0;i<a.length;i++){P.push(a[i]);Nn.push(nm[i])}
@@ -728,7 +740,7 @@ function buildUI(){const cats=[...new Set(TOOLS.map(t=>t.cat))];
  $('tax').oninput=e=>{S.tax=+e.target.value;$('taxL').textContent=S.tax+' %';ui()};
  $('newGame').onclick=()=>chooser(true);$('slotsBtn').onclick=()=>saveDialog();$('shareBtn').onclick=()=>shareDialog();
  $('pTog').onclick=()=>document.body.classList.toggle('pc');
- $('viewBox').insertAdjacentHTML('beforeend','<p class="vopt seg"><button type="button" data-lbl aria-pressed="true">Namen von Straßen und Orten</button></p>');document.querySelector('[data-lbl]').onclick=()=>setLabels(!lblOn);
+ $('viewBox').insertAdjacentHTML('beforeend','<p class="vopt seg"><button type="button" data-lbl aria-pressed="true">Namen</button><button type="button" data-tint aria-pressed="true" title="Acker, Gärten, Wald: aus dem Luftbild geschätzt, nicht historisch">Einfärbung (Deutung)</button></p>');document.querySelector('[data-lbl]').onclick=()=>setLabels(!lblOn);document.querySelector('[data-tint]').onclick=()=>setTint(!tintOn);
  $('goalChip').onclick=()=>{document.body.classList.add('pc');setTab('stadt')}}
 function renderTools(cat){$('tools').innerHTML=TOOLS.filter(t=>t.cat===cat&&!t.hide).map(t=>{const u=unlocked(t.id);return`<button type="button" data-tool="${t.id}" aria-pressed="${tool&&tool.id===t.id}"${u?'':' aria-disabled="true"'}>${toolSw(t)}<b>${t.n}</b><span>${u?t.d:lockText(t.id)}</span></button>`}).join('')}
 const LEG0=document.getElementById('legend')?document.getElementById('legend').innerHTML:'';
@@ -1003,12 +1015,12 @@ Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg
  map=new maplibregl.Map({container:'map',maxPitch:75,attributionControl:false,antialias:true,dragRotate:true,
   style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':dark?'#1d1f24':'#c9c5bc'}}]},
   center:[13.4645,52.4280],zoom:15.4,pitch:50,bearing:fieldB(),maxBounds:[[F.corners[0][0]-.015,F.corners[2][1]-.012],[F.corners[1][0]+.015,F.corners[0][1]+.012]]});
- map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'Luftbild 1959, Ränder 1969, Orthofoto, ALKIS: Geoportal Berlin, DL-DE-Zero 2.0'}),'bottom-right');
  map.on('load',()=>{img('lb_1959_rand.jpg').then(L=>{// Luftbild 1959, wo es fehlt aus 1969 (lb_1959_rand.jpg); übrige leere Ränder durchsichtig
    const c=document.createElement('canvas');c.width=L.width;c.height=L.height;const x=c.getContext('2d');x.drawImage(L,0,0);const d=x.getImageData(0,0,c.width,c.height),a=d.data;
    const W=c.width,H=c.height,isBg=p=>{const v=a[p];return a[p+1]===v&&a[p+2]===v&&(v<32||v>=211&&v<=217)},seen=new Uint8Array(W*H),q=[];
    for(let x=0;x<W;x++)q.push(x,(H-1)*W+x);for(let y=0;y<H;y++)q.push(y*W,y*W+W-1);
-   while(q.length){const k=q.pop();if(seen[k])continue;seen[k]=1;if(!isBg(k*4))continue;a[k*4+3]=0;const x=k%W;if(x>0)q.push(k-1);if(x<W-1)q.push(k+1);if(k>=W)q.push(k-W);if(k<W*(H-1))q.push(k+W)}sharpen(d,W,H);x.putImageData(d,0,0);lbCanvas=c;photoPlane()});
+   while(q.length){const k=q.pop();if(seen[k])continue;seen[k]=1;if(!isBg(k*4))continue;a[k*4+3]=0;const x=k%W;if(x>0)q.push(k-1);if(x<W-1)q.push(k+1);if(k>=W)q.push(k-W);if(k<W*(H-1))q.push(k+W)}sharpen(d,W,H);x.putImageData(d,0,0);lbCanvas=c;
+   const c2=document.createElement('canvas');c2.width=W;c2.height=H;const d2=new ImageData(new Uint8ClampedArray(a),W,H);tintLand(d2,W,H);c2.getContext('2d').putImageData(d2,0,0);lbTint=c2;photoPlane()});
    {const C=F.corners;map.addSource('feldf',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[...C,C[0]]]}}});map.addSource('feld',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[...C,C[0]]}}});
     map.addLayer({id:'feld-c',type:'line',source:'feld',paint:{'line-color':'#15171c','line-width':4,'line-opacity':.35}});map.addLayer({id:'feld',type:'line',source:'feld',paint:{'line-color':'#ffffff','line-width':2,'line-opacity':.9}})}
    getJSON('rand1969.geojson').then(g=>{map.addSource('rand',{type:'geojson',data:g});map.addLayer({id:'rand',type:'line',source:'rand',paint:{'line-color':'#ffffff','line-width':1.4,'line-opacity':.75,'line-dasharray':[3,2]}},'spiel')}).catch(()=>{});
