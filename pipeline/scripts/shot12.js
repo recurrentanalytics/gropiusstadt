@@ -9,7 +9,7 @@ const fails=[];const ok=(name,cond,info)=>{console.log((cond?'ok   ':'FEHLT ')+n
 async function open(b,opts,hash){
   const ctx=await b.newContext(Object.assign({colorScheme:'dark'},opts));const p=await ctx.newPage();const errs=[];
   p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/fassaden|404/.test(m.text()+m.location().url))errs.push(m.text())});
-  await p.route('https://fonts.googleapis.com/**',r=>r.fulfill({body:'',contentType:'text/css'}));
+  await p.route('https://__none__/**',r=>r.fulfill({body:'',contentType:'text/css'}));
   await p.goto(URL+(hash||''));await p.waitForFunction(()=>!document.getElementById('intro'),null,{timeout:120000});
   await p.waitForSelector('#liveGo:not([disabled])',{timeout:120000});await p.waitForFunction(()=>performance.getEntriesByName('gs-lod2').length>0,null,{timeout:120000});
   return{p,errs,ctx}}

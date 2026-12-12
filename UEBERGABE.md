@@ -158,7 +158,7 @@ Abgleich mit der Sichtprüfung im Pilotausschnitt: 101 gleich, 37 Stereo später
 |---|---|
 | 1974 | Median 1,1 m |
 | 1979 | Median 1,1 m (p90 3,1 m) |
-| 1969 | Median 3 m, bis 9 m im Südosten (Bilder 36_48/49 nicht verfeinert) |
+| 1969 | Median 1,8 m (p90 3,3 m, max 3,4 m); seit 12. Dezember 2026 auch 36_43/47/48/49 verfeinert |
 | 1959 | 10–30 m |
 
 Zu 1959:
@@ -221,7 +221,7 @@ Danach die Ausgaben aus `full/out/` nach `app/` kopieren:
 
 1. ~~**Live-Daten automatisch erneuern.**~~ Erledigt, siehe Abschnitt 8. Offen: Das Artifact bleibt eine Momentaufnahme; es wird nicht automatisch neu veröffentlicht.
 2. **Fassaden-Mesh.**
-   - Das Berliner 3D-Downloadportal war dreimal wegen Wartung nicht erreichbar, zuletzt am 10. Dezember 2026.
+   - Das Berliner 3D-Downloadportal war viermal wegen Wartung nicht erreichbar, zuletzt am 12. Dezember 2026.
    - In OpenCode auf dem Rechner der Nutzenden läuft seit dem 10. Dezember 2026 eine tägliche Prüfung (9 Uhr, Automation „Berlin 3D-Downloadportal prüfen“). Sie meldet sich, sobald die Wartungsmeldung verschwunden ist, und beendet sich dann. Sie akzeptiert nichts.
    - Lizenz den Nutzenden zeigen und fragen (Regel 6).
    - Dann mit `mesh_import.py` nach `fassaden.json` umwandeln. Der Haken „Fassaden-Mesh 2025“ erscheint automatisch, sobald die Datei existiert.
@@ -234,16 +234,17 @@ Danach die Ausgaben aus `full/out/` nach `app/` kopieren:
    - Hinweis: `pipeline/scripts/claims.py` stammt aus der Pilotphase und nutzt alte IDs. Maßgeblich ist `app/claims.json`; diese Datei direkt bearbeiten.
    - WFS Denkmale braucht `sortBy=gisid`, sonst kommt eine Fehlermeldung.
 4. **Genauigkeit verbessern.**
-   - 1969 Südosten: Bilder 36_48/49 mit `refine2.py` gegen 1974 nachführen.
+   - ~~1969 Südosten~~: Am 12. Dezember 2026 mit `refine3.py` erledigt (weiterer Suchradius 40 m am Anfang, Mindestzahl 60 statt 80 Inlier; gespeichert nur, wenn die Phasenkorrelation gegen 1974 besser wird). Vorher bis 13 m im Südosten, jetzt höchstens 3,4 m. Die Stereo-Datierung wurde nicht neu gerechnet; sie nutzt Bildpaare, deren Lage sich nicht oder nur um etwa 1 m geändert hat.
    - 1959: Südbilder mit mehr Passpunkten (`pipeline/state/gcp`) neu versuchen.
 5. **Archivanfragen** (TAC-Pläne 1960/61, Bauakten): Entwürfe in `docs/`. Abschicken nur durch die Nutzenden.
 6. ~~**Leistung.**~~ Am 10. Dezember 2026 umgesetzt: Die Seite lädt nach Detailstufe. Karte und Luftbild stehen sofort, dann Blöcke aus `buildings.geojson`, dann ersetzen die LoD2-Dachformen die Blöcke, dann kommen Bäume, Einwohnerblöcke und Live-Daten. `lod2geom.json` ist unverändert 6,3 MB groß (über GitHub Pages gzip-komprimiert etwa 1,5 MB), blockiert aber den Start nicht mehr. Offen: Die fünf Luftbilder sind zusammen etwa 8 MB; sie werden nach dem Start nachgeladen.
 7. **Ideen für später**, nicht begonnen:
    - Gelände (DGM1 Berlin) statt ebener Fläche, dann stimmen auch Schatten an Hängen.
-   - Schriften selbst ausliefern statt über Google Fonts.
    - `three.min.js` r158 meldet sich als veraltet; ein Umstieg auf ES-Module wäre fällig, sobald das Artifact keine Rolle mehr spielt.
 
 ## 7. Bekannte Eigenheiten
+
+- Schriften (Inter, Jost; SIL OFL, Lizenzen in `app/fonts/`) liegen seit 12. Dezember 2026 im Repo. Die Seite lädt nichts mehr von Google. Fremde Server fragt sie nur bei eingeschalteter Live-Lage an; so steht es unter „Was die Karte nicht zeigt“.
 
 - `fassaden.json` fehlt absichtlich. Der 404-Fehler beim Laden ist erwartet und harmlos.
 - Im Süden ist das Orthofoto 2025 weiß, weil es an der Landesgrenze endet.
