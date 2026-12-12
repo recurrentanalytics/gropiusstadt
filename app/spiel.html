@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Gropiusstadt planen – Spielmodus</title>
+<meta name="description" content="Städtebau-Spiel auf dem Luftbild von 1959: Straßen ziehen, Zonen ausweisen, die Siedlung wachsen lassen. Nicht historisch.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23d6127e'/%3E%3Cpath d='M3 12V7h3v5zm4 0V4h3v8zm4 0V9h2v3z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="maplibre-gl.css">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#16181d,#eceef2);--mute:light-dark(#5b606b,#a2a7b3);--rule:light-dark(#dfe0e5,#2c2f38);--panel2:light-dark(#f1f1f4,#1b1e25);
+--glass:light-dark(rgba(255,255,255,.92),rgba(16,18,24,.88));--sel:#ff6a1a;--spec:#d6127e;--acc:#2e9e5b;--neg:#c0392b;--R:#2e9e5b;--C:#3b82f6;--O:#22b3c9}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:#c9c5bc;color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+#map{position:fixed;inset:0}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--rule);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.22)}
+button{font:inherit;color:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+.neg{color:var(--neg)!important}.pos{color:var(--acc)}
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:14px;padding:8px 12px;flex-wrap:wrap}
+#top h1{font:600 17px/1.1 Jost,sans-serif;margin:0;white-space:nowrap}
+#top a.back{color:var(--mute);text-decoration:none;font-size:13px;white-space:nowrap}#top a.back:hover{color:var(--ink)}
+.badge{background:var(--spec);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.kv{display:flex;flex-direction:column;line-height:1.1}.kv small{color:var(--mute);font-size:11px}.kv b{font-size:15px;font-weight:600}
+#speed{display:flex;gap:2px;background:var(--panel2);border-radius:9px;padding:2px}
+#speed button{border:0;background:none;padding:5px 9px;border-radius:7px;font-size:13px}
+#speed button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111)}
+#dem{display:flex;gap:4px;align-items:flex-end;height:34px;padding:0 4px}
+.bar{width:12px;height:34px;background:var(--panel2);border-radius:3px;position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;right:0;bottom:50%;max-height:50%;display:block}
+.bar i.neg{bottom:auto;top:50%;background:var(--neg)!important}
+.bar::after{content:attr(data-l);position:absolute;bottom:-1px;left:0;right:0;text-align:center;font-size:9px;font-weight:700;color:var(--mute)}
+#dR{background:var(--R)}#dC{background:var(--C)}#dO{background:var(--O)}
+.sp{flex:1}
+#bot{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;display:flex;flex-direction:column;align-items:center;gap:8px;max-width:calc(100vw - 20px)}
+#tools{display:flex;gap:6px;padding:6px;overflow-x:auto;max-width:100%}
+#tools button{border:1px solid var(--rule);background:var(--panel2);border-radius:10px;padding:7px 10px;text-align:left;display:flex;flex-direction:column;min-width:120px;max-width:170px}
+#tools button b{font-size:13px;font-weight:600}#tools button span{font-size:11px;color:var(--mute)}
+#tools button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#cats{display:flex;gap:4px;padding:5px}
+#cats button{border:0;background:none;padding:8px 14px;border-radius:9px;font-weight:600;font-size:13px}
+#cats button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111)}
+#toolInfo{font-size:12px;color:var(--mute);padding:0 10px 6px;text-align:center;max-width:620px}
+#side{position:fixed;right:10px;top:76px;width:300px;max-height:calc(100vh - 210px);overflow:auto;padding:12px 14px}
+#side h2{font:600 12px/1 Inter;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:14px 0 6px}#side h2:first-child{margin-top:0}
+.grid2{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:13px}.grid2 b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+#views{display:flex;flex-wrap:wrap;gap:4px}
+#views button{border:1px solid var(--rule);background:var(--panel2);border-radius:8px;padding:4px 8px;font-size:12px}
+#views button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}
+#log{list-style:none;margin:0;padding:0;font-size:12.5px}#log li{padding:4px 0;border-top:1px solid var(--rule)}#log li span{color:var(--mute);font-size:11px;margin-right:4px}
+#spark{width:100%;height:46px;display:block}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.btn{border:1px solid var(--rule);background:var(--panel2);border-radius:8px;padding:6px 10px;font-size:13px}
+#pTog{display:none}
+#sel{position:fixed;left:10px;top:76px;width:270px;padding:12px 14px}
+#sel h3{margin:0 0 2px;font:600 16px Jost,sans-serif;border-left:4px solid var(--sel);padding-left:8px}
+#sel .mute{color:var(--mute);font-size:12.5px;margin:2px 0 8px}#sel p{margin:4px 0}
+#sel .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:20px;color:var(--mute)}
+.fac{list-style:none;margin:6px 0 10px;padding:0;font-size:12.5px}.fac li{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dotted var(--rule)}
+#tip{position:fixed;pointer-events:none;background:rgba(20,22,28,.9);color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;z-index:9;max-width:260px}
+#toast{position:fixed;top:78px;left:50%;transform:translateX(-50%);background:rgba(20,22,28,.92);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .4s;pointer-events:none;max-width:520px;text-align:center;z-index:8}
+#load{position:fixed;inset:0;display:grid;place-items:center;font:600 16px Jost,sans-serif;color:#333;background:#c9c5bc;z-index:20}
+#legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin-top:6px}#legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font-size:12.5px;margin:6px 0}
+@media (max-width:900px){#side{top:auto;bottom:150px;width:auto;left:10px;max-height:40vh}#pTog{display:inline-block}body:not(.pc) #side{display:none}#sel{top:auto;bottom:150px}
+ #top{gap:6px 10px;padding:6px 10px}#top h1{display:none}.hideS{display:none}#cats button{padding:7px 9px;white-space:nowrap}#toolInfo{display:none}#speed button{padding:4px 7px}}
+@media (min-width:901px){body.pc #side{display:none}}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Spielfeld"></div>
+<div id="load">Spielfeld wird geladen …</div>
+
+<header id="top" class="glass">
+ <a class="back" href="./">← Zur Karte</a>
+ <h1>Gropiusstadt planen</h1>
+ <span class="badge" title="Ein Spiel auf dem Luftbild von 1959. Regeln und Zahlen sind ausgedacht.">Spielmodus · nicht historisch</span>
+ <span class="sp"></span>
+ <div class="kv"><small>Datum</small><b id="date" class="num">–</b></div>
+ <div id="speed" role="group" aria-label="Geschwindigkeit"><button type="button" data-s="0" title="Pause (Leertaste)">❚❚</button><button type="button" data-s="1" title="Taste 1">▶</button><button type="button" data-s="2" title="Taste 2">▶▶</button><button type="button" data-s="3" title="Taste 3">▶▶▶</button></div>
+ <div class="kv"><small>Einwohner</small><b id="pop" class="num">0</b></div>
+ <div class="kv hideS"><small>Arbeitsplätze</small><b id="jobs" class="num">0</b></div>
+ <div class="kv"><small>Kasse</small><b id="money" class="num">–</b></div>
+ <div class="kv hideS"><small>Bilanz</small><b id="bal" class="num" style="font-size:13px">–</b></div>
+ <div id="dem" title="Nachfrage: Wohnen, Läden, Büros"><div class="bar" data-l="W"><i id="dR"></i></div><div class="bar" data-l="L"><i id="dC"></i></div><div class="bar" data-l="B"><i id="dO"></i></div></div>
+ <button id="pTog" class="btn" type="button">Stadt</button>
+</header>
+
+<aside id="side" class="glass" aria-label="Stadt">
+ <h2>Haushalt im Monat</h2>
+ <div id="budget" class="grid2"></div>
+ <label style="display:block;margin-top:8px;font-size:13px">Steuersatz <b id="taxL">10 %</b><input id="tax" type="range" min="5" max="16" step="1" value="10"></label>
+ <h2>Einwohner</h2>
+ <canvas id="spark" width="560" height="92"></canvas>
+ <div id="stats" class="grid2"></div>
+ <h2>Ansicht</h2>
+ <div id="views"></div>
+ <div id="legend"><span><i style="background:#80c878"></i>Häuser</span><span><i style="background:#28965a"></i>Großsiedlung</span><span><i style="background:#4682f0"></i>Läden</span><span><i style="background:#28b4c8"></i>Büros</span><span><i style="background:#3c3c46"></i>DDR</span></div>
+ <h2>Meldungen</h2>
+ <ul id="log"></ul>
+ <h2>Über das Spiel</h2>
+ <details><summary>Wie es funktioniert</summary>
+  <p>Zieh Straßen vom Rand des Spielfelds ins Feld. Nur Straßen, die mit dem Rand verbunden sind, bringen Zuzug; rot getönte Straßen hängen in der Luft. Weise daneben Zonen aus. Gebaut wird von selbst, wenn die Nachfrage-Balken oben steigen.</p>
+  <p>Bewohner wollen Schulen, Kitas, Parks, Läden und eine U-Bahn in der Nähe, keinen Lärm von Hauptstraßen und keine Verschattung durch hohe Häuser im Süden. Zufriedene Häuser wachsen eine Stufe höher. Großsiedlungen brauchen Fernwärme.</p>
+  <p>Die U-Bahn schließt nur am Nordrand an das Berliner Netz an. Tasten: Leertaste Pause, 1–3 Tempo, R dreht Dienste, B Abriss, Q/E drehen die Karte, WASD verschiebt, Esc beendet ein Werkzeug.</p></details>
+ <details><summary>Was echt ist und was nicht</summary>
+  <p>Echt sind das Luftbild von 1959, die Lage der damals schon stehenden Häuser (sie blockieren das Bauen) und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
+  <p>Alles andere ist Spiel: Kosten, Steuern, Nachfrage, Bauformen, Zufriedenheit und Verkehr sind ausgedacht und sagen nichts über die echte Planung der Gropiusstadt. Die echte Bebauung zeigt die Karte.</p></details>
+ <p style="margin-top:12px"><button id="newGame" class="btn" type="button">Neues Spiel</button></p>
+</aside>
+
+<div id="sel" class="glass" hidden></div>
+
+<nav id="bot" aria-label="Werkzeuge">
+ <div id="tools" class="glass" hidden></div>
+ <div class="glass" style="display:flex;flex-direction:column;align-items:center"><div id="cats"></div><div id="toolInfo"></div></div>
+</nav>
+<div id="tip" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="maplibre-gl.js"></script>
+<script src="three.min.js"></script>
+<script src="spiel.js"></script>
+</body>
+</html>

@@ -290,3 +290,18 @@ Auftrag der Nutzenden: „die komplette Seite auf ein neues Niveau heben“. Umg
 **Messwerte** (Lighthouse im Desktop-Browser, lokal): Barrierefreiheit 91 vor zwei Korrekturen (Reiter-Rollen, Kontrast des Zeitreise-Knopfs), Best Practices 100, SEO 100.
 
 **Geprüft:** `shot12.js` läuft durch (Laptop 1440×900, Link-Zustand, Handy 390×780), dazu Sichtprüfung der Bildschirmfotos in hellem und dunklem Schema.
+
+## 10. Spielmodus `app/spiel.html` (12. Dezember 2026)
+
+Ein Städtebau-Spiel auf dem Luftbild von 1959, erreichbar über den magentafarbenen Link im Reiter „Karte“. Die Mechanik folgt dem Genre, Regeln und Gestaltung sind eigene. **Alles darin ist Spiel, nichts historisch**, außer: Luftbild 1959, Lage der 1959 schon stehenden Häuser (sie sperren Felder), Landesgrenze (aus dem weißen Rand von `lb_2025.jpg`, nur vom Kartenrand her zusammenhängend) und der Hinweis zum Mauerbau am 13.8.1961. Der Abschnitt „Was echt ist und was nicht“ im Spiel sagt das ebenfalls.
+
+- **Dateien:** `spiel.html` (Oberfläche), `spiel.js` (Simulation und three.js-Ebene in MapLibre, gleiches Muster wie `twin.js`). Spielstand in `localStorage` unter `gs-spiel-v2`.
+- **Raster:** 10-m-Felder, 296 × 224, deckungsgleich mit den Luftbildern (`frame.json`, Ursprung Südwest-Ecke). Funktionen `G2L`/`L2G` rechnen Raster ↔ lokale Meter.
+- **Werkzeuge:** Straße, Hauptstraße (gezogen, gerade oder als Ecke), vier Zonen (Häuser, Großsiedlung, Läden, Büros; nur bis 40 m neben Straßen), Dienste (Schule, Kita, Park, Heizwerk, Feuerwache, U-Bahnhof; rasten bis 3 Felder an Straßen an, R dreht), U-Bahn-Tunnel (Anschluss nur am Nordrand), Abriss.
+- **Simulation:** tageweise Wachstum auf Zonen bei positiver Nachfrage, monatlich Belegung, Zufriedenheit (Dienste in Reichweite, Läden, Lärm von Hauptstraßen, Verschattung über 22°-Winkel nach Süden, Fernwärme für Großsiedlung, Steuern), Stufenaufstieg, Leerstand, Haushalt mit Steuersatz und Krediten bis −20 Mio. DM. Straßen zählen nur, wenn sie mit dem Kartenrand verbunden sind (rot getönt sonst).
+- **Verkehr:** bis 500 Autos mit Breitensuche über Straßenfelder (Wohnung → Arbeit oder Rand), Zählwerte je Feld für die Ansicht „Verkehr“ und Stau-Abzug bei Gewerbe.
+- **Testschnittstelle:** `window.GS` (`apply(werkzeug, [i,j], [i,j])`, `setSpeed`, `select`, `cellLL`, `map`, `S`, `stat`).
+- **Test:** `pipeline/scripts/spiel1.js [Ausgabeordner]` (Server auf 8766, `SWIFT=1`): baut eine kleine Siedlung, lässt 40 s laufen, zieht eine Straße mit der Maus, klickt ein Gebäude an. Am 12.12. bestanden: rund 180 Gebäude, 6.000–10.000 Einwohner nach anderthalb Spieljahren, keine Fehler.
+- **Ideen für später:** Bus/Tram-Linien, Bezirke mit eigenen Regeln, Spielstand teilen per Link, Szenarien („Baue 15.000 Wohnungen bis 1975“), Vergleichsansicht mit der echten Bebauung als Umriss.
+
+**Luftbild 1959 lückenhaft:** Im Nordband (etwa Y > 5810270) gibt der Katalog des Geoportals für 1959 keine Bilder her. Im Süden wurden die Bilder 1959_580/581/584 sowie 1953/1954 automatisch eingepasst (`pipeline/scripts/reg_global.py`, SIFT gegen `mos_1969` bzw. ein Mischmosaik): zu wenige verlässliche Treffer (5–21 Inlier), 584 lag sichtbar falsch und wurde verworfen. `lb_1959.jpg` ist unverändert. Weiter ginge es nur mit von Hand gesetzten Passpunkten. Das Spiel macht die leeren Ränder durchsichtig.

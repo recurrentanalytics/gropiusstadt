@@ -31,7 +31,10 @@ for k in keys:
         pred=cv2.perspectiveTransform(pa[None],C)[0];dd=np.hypot(*(pr[ci]-pred[:,None,:]).transpose(2,0,1));ok=dd<rad
         j=np.where(ok,cd,1e9).argmin(1);has=ok.any(1)
         if has.sum()<40:log.append((rad,'<40'));break
-        Cn,mm=cv2.findHomography(pa[has],pr[ci[has,j[has]]],cv2.RANSAC,th,maxIters=30000)
+        if __import__('os').environ.get('SIM'):
+            A,mm=cv2.estimateAffinePartial2D(pa[has],pr[ci[has,j[has]]],method=cv2.RANSAC,ransacReprojThreshold=th,maxIters=30000);Cn=np.vstack([A,[0,0,1]]) if A is not None else None
+        else:
+            Cn,mm=cv2.findHomography(pa[has],pr[ci[has,j[has]]],cv2.RANSAC,th,maxIters=30000)
         if Cn is None:log.append((rad,'none'));break
         nn=int(mm.sum());log.append((rad,nn))
         if nn>=60:C=Cn;n=nn
