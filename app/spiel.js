@@ -58,11 +58,15 @@ function prepBest(G,J){if(!J)J={d:G.features.filter(f=>f.properties.ab<=1959).ma
   if(o.cells.length)BEST.push(o)}}
 const bestAt=k=>bestCell[k]?BEST[bestCell[k]-1]:null;
 function refreshBest(){const gone=new Set(S&&S.gone||[]);for(const o of BEST){o.gone=gone.has(o.id);for(const c of o.cells)if(blocked[c]!==2)blocked[c]=o.gone?0:1}updBestMesh()}
+// Putz- und Dachtöne der 1950er, als Farbe, nicht als Fassade (Fenster wären erfunden)
+const hx=h=>[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255],BWALL=[0xe8dcc4,0xdccfb4,0xd6c9ad,0xe2d6c6,0xcdbfa6,0xe6d2b0,0xd2c6b8,0xc9b79c].map(hx),BROOF=[0x4d3a33,0x5a3d32,0x45403c,0x553229,0x3f3d3b].map(hx);
 function buildBestMesh(){// Grundrisse schlicht hochgezogen (Höhe aus ALKIS), ohne ausgedachte Fassaden
- const P=[],Nn=[];for(const o of BEST){const sh=new T3.Shape(o.poly.map(q=>new T3.Vector2(q[0],q[1])));const g=new T3.ExtrudeGeometry(sh,{depth:o.h,bevelEnabled:false});
-  const a=g.attributes.position.array,nm=g.attributes.normal.array;o.r=[P.length/3,a.length/3];for(let i=0;i<a.length;i++){P.push(a[i]);Nn.push(nm[i])}g.dispose()}
- bestPos=new Float32Array(P);const geo=new T3.BufferGeometry();geo.setAttribute('position',new T3.BufferAttribute(bestPos.slice(),3));geo.setAttribute('normal',new T3.Float32BufferAttribute(Nn,3));
- bestMesh=new T3.Mesh(geo,new T3.MeshLambertMaterial({color:0xd9d3c6}));bestMesh.castShadow=true;bestMesh.receiveShadow=true;bestMesh.frustumCulled=false;grp.add(bestMesh);updBestMesh()}
+ const P=[],Nn=[],Ccol=[];for(const o of BEST){const sh=new T3.Shape(o.poly.map(q=>new T3.Vector2(q[0],q[1])));const g=new T3.ExtrudeGeometry(sh,{depth:o.h,bevelEnabled:false});
+  const a=g.attributes.position.array,nm=g.attributes.normal.array;o.r=[P.length/3,a.length/3];for(let i=0;i<a.length;i++){P.push(a[i]);Nn.push(nm[i])}
+  const r=((o.id*2654435761)>>>0)/4294967296,wc=BWALL[(r*BWALL.length)|0],rc=BROOF[((r*7.3)%1*BROOF.length)|0];
+  for(let i=0;i<a.length;i+=3){if(nm[i+2]>.5){Ccol.push(rc[0],rc[1],rc[2])}else{const t=Math.min(1,a[i+2]/Math.max(3,o.h)),f=.62+.38*Math.sqrt(t);Ccol.push(wc[0]*f,wc[1]*f,wc[2]*f)}}g.dispose()}
+ bestPos=new Float32Array(P);const geo=new T3.BufferGeometry();geo.setAttribute('position',new T3.BufferAttribute(bestPos.slice(),3));geo.setAttribute('normal',new T3.Float32BufferAttribute(Nn,3));geo.setAttribute('color',new T3.Float32BufferAttribute(Ccol,3));
+ bestMesh=new T3.Mesh(geo,new T3.MeshLambertMaterial({vertexColors:true}));bestMesh.castShadow=true;bestMesh.receiveShadow=true;bestMesh.frustumCulled=false;grp.add(bestMesh);updBestMesh()}
 function updBestMesh(){if(!bestMesh)return;const a=bestMesh.geometry.attributes.position.array;for(const o of BEST){if(!o.r)continue;const s=o.r[0]*3,e=s+o.r[1]*3;if(o.gone)a.fill(0,s,e);else a.set(bestPos.subarray(s,e),s)}
  bestMesh.geometry.attributes.position.needsUpdate=true;bestMesh.geometry.computeBoundingSphere();if(map)map.triggerRepaint()}
 function bestText(o){return`Bestand 1959${o.k==='b'?' (geschätzt aus dem Luftbild)':''}: ${esc((o.fn||'Gebäude').split(';').pop().trim())}, ${o.g} Geschoss${o.g>1?'e':''}${o.adr?' · '+esc(o.adr.split(';').pop().trim()):''}<br>Abriss ${dm(o.cost)} – mit dem Werkzeug „Abreißen“`}
@@ -420,10 +424,10 @@ const roofGeo=(()=>{const P=[-.5,-.5,0,.5,-.5,0,.5,0,1, -.5,-.5,0,.5,0,1,-.5,0,1
 const crownGeo=new T3.IcosahedronGeometry(1,1),trunkGeo=new T3.CylinderGeometry(.18,.24,1,6);trunkGeo.rotateX(Math.PI/2);trunkGeo.translate(0,0,.5);
 function initScene(){scene=new T3.Scene();cam=new T3.Camera();grp=new T3.Group();scene.add(grp);
  const c=S0.c[3];grp.position.set(c[0],c[1],0);grp.rotation.z=rot;grp.updateMatrixWorld();
- scene.add(new T3.HemisphereLight(0xffffff,0x8a8a80,1.05));dl=new T3.DirectionalLight(0xfff4e0,1.6);dl.castShadow=true;
+ scene.add(new T3.HemisphereLight(0xdfe9ff,0x8a7f6a,1.0));dl=new T3.DirectionalLight(0xffe7c4,2.0);dl.castShadow=true;
  const sc=dl.shadow.camera;sc.left=-1700;sc.right=1700;sc.top=1300;sc.bottom=-1300;sc.near=10;sc.far=6000;dl.shadow.mapSize.set(4096,4096);dl.shadow.bias=-.0015;dl.shadow.normalBias=0;
  dl.position.set(-900,-1500,1600);dl.target.position.set(0,0,0);scene.add(dl);scene.add(dl.target);
- shPlane=new T3.Mesh(new T3.PlaneGeometry(GW*CS,GH*CS),new T3.ShadowMaterial({opacity:.45}));shPlane.position.set(GW*CS/2,GH*CS/2,.05);shPlane.receiveShadow=true;grp.add(shPlane);
+ shPlane=new T3.Mesh(new T3.PlaneGeometry(GW*CS,GH*CS),new T3.ShadowMaterial({opacity:.52}));shPlane.position.set(GW*CS/2,GH*CS/2,.05);shPlane.receiveShadow=true;grp.add(shPlane);
  zData=new Uint8Array(N*4);zTex=new T3.DataTexture(zData,GW,GH,T3.RGBAFormat);zTex.magFilter=T3.NearestFilter;zTex.minFilter=T3.LinearFilter;zTex.needsUpdate=true;
  zPlane=new T3.Mesh(new T3.PlaneGeometry(GW*CS,GH*CS),new T3.MeshBasicMaterial({map:zTex,transparent:true,depthWrite:false}));zPlane.position.set(GW*CS/2,GH*CS/2,.12);grp.add(zPlane);
   const mg=new T3.BoxGeometry(CS*.5,CS*.5,.4);mg.translate(CS/2,CS/2,.6);mMetro=new T3.InstancedMesh(mg,new T3.MeshBasicMaterial({color:0x2f6fd6,transparent:true,opacity:.85,depthTest:false}),N/4|0);mMetro.count=0;mMetro.renderOrder=5;grp.add(mMetro);
@@ -437,7 +441,7 @@ function initScene(){scene=new T3.Scene();cam=new T3.Camera();grp=new T3.Group()
  const pg=new T3.BoxGeometry(CS,CS,.5);pg.translate(CS/2,CS/2,.5);mPrev=new T3.InstancedMesh(pg,new T3.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,depthTest:false}),4000);mPrev.count=0;mPrev.renderOrder=6;grp.add(mPrev);
  for(const m of[mBld,mCar,mPrev,mMetro,mRoof,mCrown,mVeh]){m.frustumCulled=false;m.instanceColor=new T3.InstancedBufferAttribute(new Float32Array(m.count===undefined?0:m.instanceMatrix.count*3),3)}
  const o=maplibregl.MercatorCoordinate.fromLngLat(origin,0);MT=new T3.Matrix4().makeTranslation(o.x,o.y,0).scale(new T3.Vector3(1/MS,-1/MS,1/MS));
- map.addLayer({id:'spiel',type:'custom',renderingMode:'3d',onAdd(m,gl){R3=new T3.WebGLRenderer({canvas:m.getCanvas(),context:gl,antialias:true});R3.autoClear=false;R3.shadowMap.enabled=true;R3.shadowMap.type=T3.PCFSoftShadowMap},
+ map.addLayer({id:'spiel',type:'custom',renderingMode:'3d',onAdd(m,gl){R3=new T3.WebGLRenderer({canvas:m.getCanvas(),context:gl,antialias:true});R3.autoClear=false;R3.shadowMap.enabled=true;R3.shadowMap.type=T3.PCFSoftShadowMap;R3.toneMapping=T3.ACESFilmicToneMapping;R3.toneMappingExposure=1.18},
   render(gl,matrix){const p=new T3.Matrix4().fromArray(matrix).multiply(MT);cam.projectionMatrix.copy(p);cam.projectionMatrixInverse.copy(p).invert();R3.resetState();R3.render(scene,cam);R3.resetState()}})}
 const M4=new T3.Matrix4(),Q=new T3.Quaternion(),V=new T3.Vector3(),SC=new T3.Vector3(),Cc=new T3.Color(),Z=new T3.Vector3(0,0,1);
 const RW={1:7,2:11},RED=new T3.Color(0xb04040),roadMat=new T3.MeshLambertMaterial({vertexColors:true,side:T3.DoubleSide});let roadMesh=null;
@@ -446,7 +450,7 @@ function drawRoads(){if(roadMesh){grp.remove(roadMesh);roadMesh.geometry.dispose
  const tint=(gx,gy,v,line,col)=>{if(col!=null){Cc.setHex(col);return}const i=Math.floor(gx),j=Math.floor(gy),k=inG(i,j)?idx(i,j):-1;
   if(line){Cc.setHex(0xd9d3c3);return}
   if(view==='verkehr'&&k>=0&&S.road[k]){const r=Math.min(1,traffic[k]/(30*ROAD[S.road[k]].cap));Cc.setRGB(.2+r*.8,.75-r*.55,.3-r*.1);return}
-  Cc.setHex(ROAD[v].col);if(k>=0&&S.road[k]&&!conn[k])Cc.lerp(RED,.45)};
+  Cc.setHex(ROAD[v].col)};
  const disc=(x,y,r,z)=>{const c=put(x,y,z);for(let n=0;n<=12;n++){const a=n/12*Math.PI*2;put(x+Math.cos(a)*r,y+Math.sin(a)*r,z);if(n)ix.push(c,c+n,c+n+1)}};
  const ribbon=(P,w,z,v,line,col)=>{for(let n=0;n<P.length;n++){const a=P[Math.max(0,n-1)],b=P[Math.min(P.length-1,n+1)];let tx=b[0]-a[0],ty=b[1]-a[1];const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;
    tint(P[n][0],P[n][1],v,line,col);const x=P[n][0]*CS,y=P[n][1]*CS,L=put(x-ty*w,y+tx*w,z);put(x+ty*w,y-tx*w,z);if(n)ix.push(L-2,L-1,L,L-1,L+1,L)}};
@@ -463,6 +467,7 @@ function drawRoads(){if(roadMesh){grp.remove(roadMesh);roadMesh.geometry.dispose
  for(const sg of order){const P=sg.p,w=RW[sg.v]/2,z=sg.v===2?.42:.3;if(P.length===1)continue;
   ribbon(P,w,z,sg.v);for(const e of[P[0],P[P.length-1]]){tint(e[0],e[1],sg.v);disc(e[0]*CS,e[1]*CS,w,z)}}
  if(view!=='verkehr')for(const sg of order){const P=sg.p,w=RW[sg.v]/2;if(P.length<2)continue;
+  {const m=P[P.length>>1],k=idx(Math.floor(m[0]),Math.floor(m[1]));if(inG(Math.floor(m[0]),Math.floor(m[1]))&&!conn[k]){strip(P,-(w+1.6),.35,.58,0xe0453a,1.5,1.5,0);strip(P,w+1.6,.35,.58,0xe0453a,1.5,1.5,0)}}
   if(sg.v===1)strip(P,0,.09,.5,0xe9e6de,2.5,4,w+2.2);
   else{strip(P,-.22,.1,.54,0xe2c46a,0,0,7.8);strip(P,.22,.1,.54,0xe2c46a,0,0,7.8);strip(P,-(w-.45),.09,.54,0xe9e6de,0,0,7.8);strip(P,w-.45,.09,.54,0xe9e6de,0,0,7.8);strip(P,-(w/2+.1),.08,.54,0xe9e6de,3,6,7.8);strip(P,w/2+.1,.08,.54,0xe9e6de,3,6,7.8)}}
  // Straßenbahngleise: zwei Schienen je Feld in Richtung der Straße
@@ -560,7 +565,15 @@ function navStep(dt){const h=k=>held.has(k),f=(window.event&&window.event.shiftK
  if(x||y)map.panBy([x,y],{duration:0});let b=0;if(h('q'))b-=95*dt*f;if(h('e'))b+=95*dt*f;if(b)map.setBearing(map.getBearing()+b);
  let p=0;if(h('t'))p+=60*dt;if(h('g'))p-=60*dt;if(p)map.setPitch(Math.max(0,Math.min(75,map.getPitch()+p)))}
 addEventListener('keydown',e=>{navStep.sh=e.shiftKey});addEventListener('keyup',e=>{navStep.sh=e.shiftKey});
-function tuneNav(){map.keyboard.disable();map.scrollZoom.setWheelZoomRate(1/200);map.scrollZoom.setZoomRate(1/55);map.dragPan.enable(PANOPT);map.setMinZoom(13.6);map.setMaxZoom(19.2)}
+function navUI(){const e=$('nav');if(!e)return;const H={rl:'q',rr:'e',tu:'t',td:'g'};
+ e.addEventListener('pointerdown',ev=>{const b=ev.target.closest('[data-n]');if(!b)return;ev.preventDefault();const n=b.dataset.n;
+  if(H[n]){held.add(H[n]);const up=()=>{held.delete(H[n]);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+  else if(n==='zi')map.easeTo({zoom:map.getZoom()+.8,duration:220});else if(n==='zo')map.easeTo({zoom:map.getZoom()-.8,duration:220});
+  else if(n==='nn')map.easeTo({bearing:0,pitch:50,duration:450});else if(n==='hh')$('navHelp').hidden=!$('navHelp').hidden});
+ map.on('rotate',()=>{const c=e.querySelector('.cmp');if(c)c.style.transform=`rotate(${-map.getBearing()}deg)`});
+ $('navHelp').onclick=ev=>{if(ev.target.closest('[data-close]'))$('navHelp').hidden=true};
+ try{if(!localStorage.getItem('gs-navtip')){$('navHelp').hidden=false;localStorage.setItem('gs-navtip','1')}}catch(_){}}
+function tuneNav(){navUI();map.keyboard.disable();map.scrollZoom.setWheelZoomRate(1/200);map.scrollZoom.setZoomRate(1/55);map.dragPan.enable(PANOPT);map.setMinZoom(13.6);map.setMaxZoom(19.2)}
 // ---------- Eingabe ----------
 let drag=null,hover=null;
 // Zeiger: Ziehen oder Klick-Klick. Die Geste läuft fensterweit weiter, auch über den Leisten.
@@ -964,8 +977,8 @@ Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg
    const W=c.width,H=c.height,isBg=p=>{const v=a[p];return a[p+1]===v&&a[p+2]===v&&(v<32||v>=211&&v<=217)},seen=new Uint8Array(W*H),q=[];
    for(let x=0;x<W;x++)q.push(x,(H-1)*W+x);for(let y=0;y<H;y++)q.push(y*W,y*W+W-1);
    while(q.length){const k=q.pop();if(seen[k])continue;seen[k]=1;if(!isBg(k*4))continue;a[k*4+3]=0;const x=k%W;if(x>0)q.push(k-1);if(x<W-1)q.push(k+1);if(k>=W)q.push(k-W);if(k<W*(H-1))q.push(k+W)}x.putImageData(d,0,0);
-   map.addSource('lb',{type:'canvas',canvas:c,animate:false,coordinates:F.corners});map.addLayer({id:'lb',type:'raster',source:'lb',paint:{'raster-fade-duration':0,'raster-saturation':-.2}},'spiel')});
-   {const C=F.corners;map.addSource('feld',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[...C,C[0]]}}});
+   map.addSource('lb',{type:'canvas',canvas:c,animate:false,coordinates:F.corners});map.addLayer({id:'lb',type:'raster',source:'lb',paint:{'raster-fade-duration':0,'raster-saturation':-.2,'raster-contrast':.14,'raster-brightness-min':.03}},'spiel');map.addLayer({id:'lb-ton',type:'fill',source:'feldf',paint:{'fill-color':'#d8a35e','fill-opacity':.13}},'spiel')});
+   {const C=F.corners;map.addSource('feldf',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[...C,C[0]]]}}});map.addSource('feld',{type:'geojson',data:{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:[...C,C[0]]}}});
     map.addLayer({id:'feld-c',type:'line',source:'feld',paint:{'line-color':'#15171c','line-width':4,'line-opacity':.35}});map.addLayer({id:'feld',type:'line',source:'feld',paint:{'line-color':'#ffffff','line-width':2,'line-opacity':.9}})}
    getJSON('rand1969.geojson').then(g=>{map.addSource('rand',{type:'geojson',data:g});map.addLayer({id:'rand',type:'line',source:'rand',paint:{'line-color':'#ffffff','line-width':1.4,'line-opacity':.75,'line-dasharray':[3,2]}},'spiel')}).catch(()=>{});
   const had=load();if(!had){S=fresh()}refreshBest();

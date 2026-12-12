@@ -132,6 +132,15 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
 #views button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}
 #legend{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);padding:8px 12px 11px}#legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{border:1px solid var(--rule);background:var(--panel2);border-radius:8px;padding:4px 9px;font-size:12px;display:inline-flex;align-items:center;gap:2px}.seg button:hover{border-color:var(--mute)}.seg button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}.seg button[aria-pressed=true] kbd{background:transparent;color:inherit;border-color:currentColor;opacity:.7}
+#nav{position:fixed;right:calc(318px + 22px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;padding:5px;gap:2px;z-index:3}
+#nav button{width:36px;height:36px;border:0;background:none;border-radius:10px;display:grid;place-items:center;color:var(--ink);touch-action:none}
+#nav button:hover{background:var(--panel2)}#nav button:active{background:var(--ink);color:light-dark(#fff,#111)}#nav .ic{width:19px;height:19px}
+#nav .nsep{width:22px;height:1px;background:var(--rule);margin:2px 0}.cmp{transition:transform .1s}
+#navHelp{position:fixed;right:calc(318px + 76px);top:50%;transform:translateY(-50%);width:330px;padding:14px 16px;z-index:6;font-size:12.5px}
+#navHelp h3{margin:0 0 8px;font:600 16px Jost,sans-serif}#navHelp .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:20px;color:var(--mute)}
+#navHelp dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}#navHelp dt{font-weight:600}#navHelp dd{margin:0;color:var(--mute);line-height:1.5}
+#vign{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(20,16,10,.28) 100%)}
+@media (max-width:900px){#nav{right:10px;top:auto;bottom:130px;transform:none}#navHelp{right:56px;left:10px;width:auto;top:auto;bottom:130px;transform:none}}
 /* Hinweise */
 #tip{position:fixed;pointer-events:none;background:rgba(18,20,26,.94);color:#fff;font-size:12px;line-height:1.4;padding:6px 9px;border-radius:8px;z-index:9;max-width:280px;box-shadow:0 6px 18px rgba(0,0,0,.25)}#tip .bad{color:#ff9a8f}#tip b{font-weight:600}
 #toast{position:fixed;top:calc(var(--topH,58px) + 24px);left:50%;transform:translate(-50%,-8px);background:rgba(18,20,26,.94);color:#fff;padding:9px 16px;border-radius:12px;font-size:13px;line-height:1.4;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;max-width:min(520px,calc(100vw - 40px));text-align:center;z-index:8;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -147,7 +156,7 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
  #side{top:auto;bottom:118px;width:auto;left:10px;max-height:52vh}#pTog{display:inline-block}body:not(.pc) #side{display:none}#sel{top:auto;bottom:118px}
  #cats button{min-width:58px;padding:5px 6px;font-size:10.5px}#toolInfo{display:none}#toolRow:not(:has(#toolOpts:not([hidden]))){display:none}
  #viewBox{bottom:auto;top:118px;width:auto;max-width:calc(100vw - 20px)}#viewBox:not([open]){width:auto}body.pc #viewBox{display:none}}
-@media (min-width:901px){body.pc #side{display:none}}
+@media (min-width:901px){body.pc #side{display:none}body.pc #nav{right:10px}body.pc #navHelp{right:66px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -240,6 +249,28 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
  <div id="tools" class="glass" hidden></div>
  <div id="dock" class="glass"><div id="cats" role="toolbar" aria-label="Werkzeug-Gruppen"></div><div id="toolRow"><div id="toolOpts" class="seg" hidden></div><div id="toolInfo"></div></div></div>
 </nav>
+<div id="nav" class="glass" aria-label="Kamera">
+ <button type="button" data-n="zi" title="Hineinzoomen (Mausrad)" aria-label="Hineinzoomen"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+ <button type="button" data-n="zo" title="Herauszoomen (Mausrad)" aria-label="Herauszoomen"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+ <i class="nsep"></i>
+ <button type="button" data-n="rl" title="Nach links drehen (Q, gedrückt halten)" aria-label="Nach links drehen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg></button>
+ <button type="button" data-n="nn" title="Nach Norden ausrichten" aria-label="Nach Norden ausrichten"><svg class="ic cmp" viewBox="0 0 24 24"><path d="M12 3l4 9h-8z" fill="#d6463a" stroke="#d6463a"/><path d="M12 21l-4-9h8z"/></svg></button>
+ <button type="button" data-n="rr" title="Nach rechts drehen (E, gedrückt halten)" aria-label="Nach rechts drehen"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg></button>
+ <i class="nsep"></i>
+ <button type="button" data-n="tu" title="Steiler kippen (T, gedrückt halten)" aria-label="Steiler kippen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 18h16M7 18l5-12 5 12M12 3v3"/></svg></button>
+ <button type="button" data-n="td" title="Flacher, Draufsicht (G, gedrückt halten)" aria-label="Flacher"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9h16v8H4zM12 3v3M9 6l3 3 3-3"/></svg></button>
+ <i class="nsep"></i>
+ <button type="button" data-n="hh" title="Steuerung" aria-label="Steuerung anzeigen"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg></button>
+</div>
+<div id="navHelp" class="glass" hidden><button type="button" class="x" data-close aria-label="Schließen">×</button><h3>Steuerung</h3>
+ <dl><dt>Verschieben</dt><dd>linke Maustaste ziehen · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder Pfeiltasten halten · mittlere Maustaste (auch mit Werkzeug)</dd>
+ <dt>Zoomen</dt><dd>Mausrad (zur Maus hin) · <b>+</b>/<b>−</b> rechts</dd>
+ <dt>Drehen</dt><dd>rechte Maustaste ziehen (seitlich) · <kbd>Q</kbd><kbd>E</kbd> halten</dd>
+ <dt>Kippen</dt><dd>rechte Maustaste ziehen (hoch/runter) · <kbd>T</kbd><kbd>G</kbd> halten</dd>
+ <dt>Schneller</dt><dd><kbd>Umschalt</kbd> dazu halten</dd>
+ <dt>Bauen</dt><dd>Werkzeug unten wählen, ziehen oder klicken · <kbd>Esc</kbd> beendet</dd>
+ <dt>Zeit</dt><dd><kbd>Leertaste</kbd> Pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tempo</dd></dl></div>
+<div id="vign"></div>
 <div id="tip" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
