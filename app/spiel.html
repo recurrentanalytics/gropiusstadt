@@ -24,38 +24,10 @@ body{background:#c9c5bc;color:var(--ink);font:14px/1.4 Inter,system-ui,sans-seri
 button{font:inherit;color:inherit;cursor:pointer}
 .num{font-variant-numeric:tabular-nums}
 .neg{color:var(--neg)!important}.pos{color:var(--acc)}
-#top{position:fixed;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:14px;padding:8px 12px;flex-wrap:wrap}
-#top h1{font:600 17px/1.1 Jost,sans-serif;margin:0;white-space:nowrap}
-#top a.back{color:var(--mute);text-decoration:none;font-size:13px;white-space:nowrap}#top a.back:hover{color:var(--ink)}
-.badge{background:var(--spec);color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
-.kv{display:flex;flex-direction:column;line-height:1.1}.kv small{color:var(--mute);font-size:11px}.kv b{font-size:15px;font-weight:600}
-#speed{display:flex;gap:2px;background:var(--panel2);border-radius:9px;padding:2px}
-#speed button{border:0;background:none;padding:5px 9px;border-radius:7px;font-size:13px}
-#speed button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111)}
-#dem{display:flex;gap:4px;align-items:flex-end;height:34px;padding:0 4px}
-.bar{width:12px;height:34px;background:var(--panel2);border-radius:3px;position:relative;overflow:hidden}
-.bar i{position:absolute;left:0;right:0;bottom:50%;max-height:50%;display:block}
-.bar i.neg{bottom:auto;top:50%;background:var(--neg)!important}
-.bar::after{content:attr(data-l);position:absolute;bottom:-1px;left:0;right:0;text-align:center;font-size:9px;font-weight:700;color:var(--mute)}
-#dR{background:var(--R)}#dC{background:var(--C)}#dO{background:var(--O)}
 .sp{flex:1}
-#bot{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;display:flex;flex-direction:column;align-items:center;gap:8px;max-width:calc(100vw - 20px)}
-#tools{display:flex;gap:6px;padding:6px;overflow-x:auto;max-width:100%}
-#tools button{border:1px solid var(--rule);background:var(--panel2);border-radius:10px;padding:7px 10px;text-align:left;display:flex;flex-direction:column;min-width:120px;max-width:170px}
-#tools button b{font-size:13px;font-weight:600}#tools button span{font-size:11px;color:var(--mute)}
-#tools button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-#cats{display:flex;gap:4px;padding:5px}
-#cats button{border:0;background:none;padding:8px 14px;border-radius:9px;font-weight:600;font-size:13px}
-#cats button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111)}
-#toolInfo{font-size:12px;color:var(--mute);padding:0 10px 6px;text-align:center;max-width:620px}
-#side{position:fixed;right:10px;top:76px;width:300px;max-height:calc(100vh - 210px);overflow:auto;padding:12px 14px}
-#side h2{font:600 12px/1 Inter;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:14px 0 6px}#side h2:first-child{margin-top:0}
 .grid2{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:13px}.grid2 b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
-#views,.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{border:1px solid var(--rule);background:var(--panel2);border-radius:8px;padding:4px 8px;font-size:12px}.seg button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}
 .cmpt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:3px 8px;font-size:12.5px;align-items:baseline}.cmpt b{font-weight:600;text-align:right}.cmpt b .mute{font-weight:400;display:block;font-size:11px;white-space:nowrap}
 #legend i.ol{background:transparent;border:2px solid #fff;box-shadow:0 0 0 1px #15171c}#legend i.ol.dash{border-style:dashed}
-#views button{border:1px solid var(--rule);background:var(--panel2);border-radius:8px;padding:4px 8px;font-size:12px}
-#views button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}
 #log{list-style:none;margin:0;padding:0;font-size:12.5px}#log li{padding:4px 0;border-top:1px solid var(--rule)}#log li span{color:var(--mute);font-size:11px;margin-right:4px}
 #spark{width:100%;height:46px;display:block}
 input[type=range]{width:100%;accent-color:var(--acc)}
@@ -66,16 +38,11 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 #sel .mute{color:var(--mute);font-size:12.5px;margin:2px 0 8px}#sel p{margin:4px 0}
 #sel .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:20px;color:var(--mute)}
 .fac{list-style:none;margin:6px 0 10px;padding:0;font-size:12.5px}.fac li{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dotted var(--rule)}
-#tip .bad{color:#ff9a8f}#tip{position:fixed;pointer-events:none;background:rgba(20,22,28,.9);color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;z-index:9;max-width:260px}
-#toast{position:fixed;top:78px;left:50%;transform:translateX(-50%);background:rgba(20,22,28,.92);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .4s;pointer-events:none;max-width:520px;text-align:center;z-index:8}
-#load{position:fixed;inset:0;display:grid;place-items:center;font:600 16px Jost,sans-serif;color:#333;background:#c9c5bc;z-index:20}
-#legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin-top:6px}#legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 #goal .gname{font:600 15px Jost,sans-serif;margin:0 0 6px}#goal p{margin:0}
 .gl{display:flex;justify-content:space-between;font-size:12.5px;margin-top:5px}.gl b{font-variant-numeric:tabular-nums}
 .gb{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-top:2px}.gb i{display:block;height:100%;background:var(--mute)}.gb.ok i{background:var(--acc)}
 .evt{margin-top:8px!important;font-size:12.5px;padding:6px 8px;border-radius:8px;background:var(--panel2)}
 #goalChip{border:1px solid var(--rule);background:var(--panel2);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:600;white-space:nowrap}
-#tools button[aria-disabled=true]{opacity:.45}
 #dlg{position:fixed;inset:0;background:rgba(10,12,16,.45);display:grid;place-items:center;z-index:30;padding:16px}
 .dlgBox{max-width:620px;width:100%;padding:20px 22px;max-height:90vh;overflow:auto}.dlgBox h2{font:600 22px Jost,sans-serif;margin:0 0 6px}
 .scs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
@@ -95,32 +62,123 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .use{height:6px;background:var(--rule);border-radius:3px;overflow:hidden}.use i{display:block;height:100%;background:var(--mute)}
 @media (max-width:600px){.slot img,.slot .noimg{width:74px;height:56px}}
 details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font-size:12.5px;margin:6px 0}
-@media (max-width:900px){#side{top:auto;bottom:150px;width:auto;left:10px;max-height:40vh}#pTog{display:inline-block}body:not(.pc) #side{display:none}#sel{top:auto;bottom:150px}
- #top{gap:6px 10px;padding:6px 10px}#top h1{display:none}.hideS{display:none}#cats button{padding:7px 9px;white-space:nowrap}#toolInfo{display:none}#speed button{padding:4px 7px}}
+
+:root{--r:16px;--shadow:0 10px 34px rgba(10,14,22,.18),0 1px 3px rgba(10,14,22,.12);--hi:light-dark(rgba(255,255,255,.7),rgba(255,255,255,.06))}
+.glass{border-radius:var(--r);box-shadow:var(--shadow),inset 0 1px 0 var(--hi)}
+.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2px 5px;border-radius:4px;border:1px solid var(--rule);border-bottom-width:2px;background:var(--glass);color:var(--mute);vertical-align:1px;margin-left:3px}
+/* Kopfleiste */
+#top{position:fixed;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:10px 16px;padding:7px 10px 7px 8px;flex-wrap:wrap;z-index:5}
+#top .tl{display:flex;align-items:center;gap:10px}
+#top h1{font:600 17px/1.1 Jost,sans-serif;margin:0;white-space:nowrap}
+#top a.back{display:flex;align-items:center;gap:2px;color:var(--mute);text-decoration:none;font-size:13px;white-space:nowrap;padding:5px 8px 5px 4px;border-radius:9px}#top a.back:hover{color:var(--ink);background:var(--panel2)}
+.badge{background:var(--spec);color:#fff;font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.clock{display:flex;align-items:center;gap:10px;padding-right:14px;border-right:1px solid var(--rule)}
+.clock .kv b{min-width:112px;font:600 15px Jost,sans-serif}
+.kv{display:flex;align-items:center;gap:7px;line-height:1.12}.kv>span{display:flex;flex-direction:column}.kv small{color:var(--mute);font-size:10.5px;letter-spacing:.02em}.kv b{font-size:15px;font-weight:600;white-space:nowrap}.kv .ic{color:var(--mute);width:20px;height:20px}
+.kpis{display:flex;gap:14px;align-items:center}
+#speed{display:flex;gap:2px;background:var(--panel2);border-radius:10px;padding:3px}
+#speed button{border:0;background:none;width:34px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--mute)}
+#speed button:hover{color:var(--ink);background:var(--glass)}
+#speed svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-linecap:round}#speed svg .f{fill:currentColor;stroke:none}
+#speed button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111)}
+#dem{display:grid;gap:2px;padding:0 2px;font-size:10.5px;color:var(--mute)}
+.dr{display:grid;grid-template-columns:44px 58px;align-items:center;gap:4px}
+.bar{height:6px;background:var(--panel2);border-radius:3px;position:relative;overflow:hidden}
+.bar::before{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--mute);opacity:.5}
+.bar i{position:absolute;left:50%;top:0;bottom:0;max-width:50%;display:block;border-radius:0 3px 3px 0;transition:width .5s}
+.bar i.neg{left:auto;right:50%;border-radius:3px 0 0 3px;background:var(--neg)!important}
+#dR{background:var(--R)}#dC{background:var(--C)}#dO{background:var(--O)}
+#goalChip{border:1px solid var(--rule);background:var(--panel2);border-radius:99px;padding:6px 12px;font-size:12px;font-weight:600;white-space:nowrap}
+#goalChip:hover{border-color:var(--ink)}
+.sp{flex:1}
+/* Werkzeugleiste */
+#bot{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;display:flex;flex-direction:column;align-items:center;gap:8px;max-width:calc(100vw - 20px);z-index:4}
+#dock{display:flex;flex-direction:column;align-items:center;padding:6px;max-width:100%}
+#cats{display:flex;gap:2px;overflow-x:auto;max-width:100%;scrollbar-width:none}
+#cats button{border:0;background:none;padding:6px 10px 5px;border-radius:11px;font-weight:600;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:68px;color:var(--mute)}
+#cats button .ic{width:22px;height:22px;color:var(--ink)}
+#cats button:hover{background:var(--panel2);color:var(--ink)}
+#cats button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111)}#cats button[aria-pressed=true] .ic{color:inherit}
+#toolRow{display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 8px 4px}#toolRow:has(#toolInfo:empty){display:none}
+#toolInfo{font-size:12px;color:var(--mute);text-align:center;max-width:600px;line-height:1.45}
+#tools{display:flex;gap:6px;padding:6px;overflow-x:auto;max-width:100%}
+#tools button{border:1px solid var(--rule);background:var(--panel2);border-radius:12px;padding:8px 11px 8px 8px;text-align:left;display:grid;grid-template-columns:32px 1fr;column-gap:9px;align-items:center;min-width:168px;max-width:220px;transition:border-color .15s,transform .15s}
+#tools button:hover{border-color:var(--mute);transform:translateY(-1px)}
+#tools .tsw{grid-row:1/3;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--glass);border:1px solid var(--rule)}
+#tools .tsw .ic{width:18px;height:18px}
+#tools button b{font-size:13px;font-weight:600;line-height:1.2}#tools button span{font-size:11px;color:var(--mute);line-height:1.3}
+#tools button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);background:var(--glass)}
+#tools button[aria-disabled=true]{opacity:.5}#tools button[aria-disabled=true] span::before{content:'🔒 ';}
+/* Seitenleiste */
+#side{position:fixed;right:10px;top:calc(var(--topH,58px) + 18px);width:318px;max-height:calc(100vh - var(--topH,58px) - 30px);display:flex;flex-direction:column;padding:0;overflow:hidden;z-index:3}
+.tabs{display:flex;gap:2px;padding:6px 6px 0;border-bottom:1px solid var(--rule);flex:none;overflow-x:auto;scrollbar-width:none}
+.tabs button{border:0;background:none;padding:7px 8px 8px;font-size:12px;font-weight:600;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;position:relative}
+.tabs button:hover{color:var(--ink)}.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink)}
+#logDot{position:absolute;top:5px;right:1px;width:7px;height:7px;border-radius:50%;background:var(--sel)}
+.panes{overflow:auto;padding:4px 14px 12px;flex:1;min-height:0}
+#side h2{font:600 11px/1 Inter;text-transform:uppercase;letter-spacing:.07em;color:var(--mute);margin:16px 0 7px}
+.foot{display:flex;gap:4px;padding:8px;border-top:1px solid var(--rule);flex:none;flex-wrap:wrap}
+.foot .btn{white-space:nowrap;display:flex;align-items:center;gap:4px;padding:6px 6px;font-size:12px;flex:1;justify-content:center}.foot .ic{width:15px;height:15px}
+.btn:hover{border-color:var(--mute)}
+#log{list-style:none;margin:8px 0 0;padding:0;font-size:12.5px}#log li{padding:7px 0;border-top:1px solid var(--rule);line-height:1.4}#log li:first-child{border-top:0}#log li span{display:block;color:var(--mute);font-size:11px;font-variant-numeric:tabular-nums}
+/* Ansicht */
+#viewBox{position:fixed;left:10px;bottom:12px;width:250px;padding:0;z-index:3;max-height:calc(100vh - 100px);overflow:auto}
+#viewBox summary{list-style:none;display:flex;align-items:center;gap:7px;padding:10px 12px;font-size:12.5px;color:var(--mute);cursor:pointer}#viewBox summary::-webkit-details-marker{display:none}
+#viewBox summary b{color:var(--ink);font-weight:600}#viewBox summary::after{content:'';margin-left:auto;width:7px;height:7px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;transform:rotate(-135deg);margin-top:3px}
+#viewBox:not([open]) summary::after{transform:rotate(45deg);margin-top:-3px}
+#views{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px}
+#views button{border:1px solid var(--rule);background:var(--panel2);border-radius:8px;padding:4px 8px;font-size:12px}#views button:hover{border-color:var(--mute)}
+#views button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}
+#legend{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);padding:8px 12px 11px}#legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button{border:1px solid var(--rule);background:var(--panel2);border-radius:8px;padding:4px 9px;font-size:12px;display:inline-flex;align-items:center;gap:2px}.seg button:hover{border-color:var(--mute)}.seg button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}.seg button[aria-pressed=true] kbd{background:transparent;color:inherit;border-color:currentColor;opacity:.7}
+/* Hinweise */
+#tip{position:fixed;pointer-events:none;background:rgba(18,20,26,.94);color:#fff;font-size:12px;line-height:1.4;padding:6px 9px;border-radius:8px;z-index:9;max-width:280px;box-shadow:0 6px 18px rgba(0,0,0,.25)}#tip .bad{color:#ff9a8f}#tip b{font-weight:600}
+#toast{position:fixed;top:calc(var(--topH,58px) + 24px);left:50%;transform:translate(-50%,-8px);background:rgba(18,20,26,.94);color:#fff;padding:9px 16px;border-radius:12px;font-size:13px;line-height:1.4;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;max-width:min(520px,calc(100vw - 40px));text-align:center;z-index:8;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#toast[style*="opacity: 1"]{transform:translate(-50%,0)}
+#load{position:fixed;inset:0;display:grid;place-items:center;font:600 16px Jost,sans-serif;color:#333;background:#c9c5bc;z-index:20}#load div{display:flex;align-items:center;gap:12px}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(0,0,0,.15);border-top-color:var(--spec);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
+#sel{top:calc(var(--topH,58px) + 18px);border-radius:var(--r);z-index:4}
+.dlgBox{border-radius:20px}
+@media (max-width:1560px){#top h1{display:none}}@media (max-width:1250px){.kpis .hideS{display:none}}@media (max-width:1100px){.clock small{display:none}}
+@media (max-width:900px){
+ #top{gap:6px 10px;padding:6px 8px}.badge{font-size:10px;padding:2px 7px}.hideS{display:none!important}.clock{border:0;padding:0}.clock .kv b{min-width:0;font-size:14px}.kv .ic{display:none}#dem{display:none}
+ body.pc #tools{display:none!important}#tools button{min-width:140px;padding:6px 8px 6px 6px;grid-template-columns:26px 1fr;column-gap:7px}#tools .tsw{width:26px;height:26px;border-radius:7px}
+ #side{top:auto;bottom:118px;width:auto;left:10px;max-height:52vh}#pTog{display:inline-block}body:not(.pc) #side{display:none}#sel{top:auto;bottom:118px}
+ #cats button{min-width:58px;padding:5px 6px;font-size:10.5px}#toolInfo{display:none}#toolRow:not(:has(#toolOpts:not([hidden]))){display:none}
+ #viewBox{bottom:auto;top:118px;width:auto;max-width:calc(100vw - 20px)}#viewBox:not([open]){width:auto}body.pc #viewBox{display:none}}
 @media (min-width:901px){body.pc #side{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div id="map" role="application" aria-label="Spielfeld"></div>
-<div id="load">Spielfeld wird geladen …</div>
+<div id="load"><div><i class="spin"></i>Spielfeld wird geladen …</div></div>
 
 <header id="top" class="glass">
- <a class="back" href="./">← Zur Karte</a>
+ <div class="tl"><a class="back" href="./" title="Zurück zur Karte"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="hideS">Karte</span></a>
  <h1>Gropiusstadt planen</h1>
- <span class="badge" title="Ein Spiel auf dem Luftbild von 1959. Regeln und Zahlen sind ausgedacht.">Spielmodus · nicht historisch</span>
+ <span class="badge" title="Ein Spiel auf dem Luftbild von 1959. Regeln und Zahlen sind ausgedacht.">Spielmodus · nicht historisch</span></div>
  <span class="sp"></span>
- <div class="kv"><small>Datum</small><b id="date" class="num">–</b></div>
- <div id="speed" role="group" aria-label="Geschwindigkeit"><button type="button" data-s="0" title="Pause (Leertaste)">❚❚</button><button type="button" data-s="1" title="Taste 1">▶</button><button type="button" data-s="2" title="Taste 2">▶▶</button><button type="button" data-s="3" title="Taste 3">▶▶▶</button></div>
- <div class="kv"><small>Einwohner</small><b id="pop" class="num">0</b></div>
- <div class="kv hideS"><small>Arbeitsplätze</small><b id="jobs" class="num">0</b></div>
- <div class="kv"><small>Kasse</small><b id="money" class="num">–</b></div>
- <div class="kv hideS"><small>Bilanz</small><b id="bal" class="num" style="font-size:13px">–</b></div>
- <div id="dem" title="Nachfrage: Wohnen, Läden, Büros"><div class="bar" data-l="W"><i id="dR"></i></div><div class="bar" data-l="L"><i id="dC"></i></div><div class="bar" data-l="B"><i id="dO"></i></div></div>
+ <div class="clock"><div class="kv"><small>Datum</small><b id="date" class="num">–</b></div>
+ <div id="speed" role="group" aria-label="Geschwindigkeit"><button type="button" data-s="0" title="Pause (Leertaste)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></svg></button><button type="button" data-s="1" title="Normal (Taste 1)" aria-label="Normal"><svg viewBox="0 0 24 24"><path class="f" d="M8 5l11 7-11 7z"/></svg></button><button type="button" data-s="2" title="Schnell (Taste 2)" aria-label="Schnell"><svg viewBox="0 0 24 24"><path class="f" d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg></button><button type="button" data-s="3" title="Sehr schnell (Taste 3)" aria-label="Sehr schnell"><svg viewBox="0 0 24 24"><path class="f" d="M1 6l7.5 6L1 18zM8.5 6l7.5 6-7.5 6zM16 6l7.5 6-7.5 6z"/></svg></button></div></div>
+ <div class="kpis">
+ <div class="kv"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 4.5a3 3 0 0 1 0 6M18 14c2 .6 3.5 2.8 3.5 6"/></svg><span><small>Einwohner</small><b id="pop" class="num">0</b></span></div>
+ <div class="kv hideS"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg><span><small>Arbeitsplätze</small><b id="jobs" class="num">0</b></span></div>
+ <div class="kv"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></svg><span><small>Kasse</small><b id="money" class="num">–</b></span></div>
+ <div class="kv hideS"><svg class="ic" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg><span><small>Bilanz im Monat</small><b id="bal" class="num">–</b></span></div></div>
+ <div id="dem" title="Nachfrage: Balken nach rechts heißt, es wird gebaut; nach links, es steht leer">
+  <div class="dr"><span>Wohnen</span><div class="bar"><i id="dR"></i></div></div>
+  <div class="dr"><span>Läden</span><div class="bar"><i id="dC"></i></div></div>
+  <div class="dr"><span>Büros</span><div class="bar"><i id="dO"></i></div></div></div>
  <button id="goalChip" type="button" title="Ziel und Fortschritt">Ziel</button>
- <button id="pTog" class="btn" type="button">Stadt</button>
+ <button id="pTog" class="btn" type="button" aria-label="Stadt-Leiste ein- und ausblenden">Stadt</button>
 </header>
 
 <aside id="side" class="glass" aria-label="Stadt">
+ <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="stadt" aria-selected="true">Stadt</button><button type="button" role="tab" data-tab="bew" aria-selected="false">Bewohner</button><button type="button" role="tab" data-tab="cmp" aria-selected="false">Vergleich</button><button type="button" role="tab" data-tab="log" aria-selected="false">Meldungen<i id="logDot" hidden></i></button><button type="button" role="tab" data-tab="hilfe" aria-selected="false">Hilfe</button></div>
+ <div class="panes">
+ <section data-pane="stadt">
  <h2>Ziel</h2>
  <div id="goal"></div>
  <h2>Haushalt im Monat</h2>
@@ -129,6 +187,8 @@ details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font
  <h2>Einwohner</h2>
  <canvas id="spark" width="560" height="92"></canvas>
  <div id="stats" class="grid2"></div>
+ </section>
+ <section data-pane="bew" hidden>
  <h2>Haushalte</h2>
  <div id="hhBar"></div>
  <div id="hhLeg" class="hhleg"></div>
@@ -136,20 +196,23 @@ details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font
  <p class="mute" style="font-size:12px;margin:10px 0 2px">Kinder nach Alter, seit Spielbeginn</p>
  <div id="kidWrap"><canvas id="kidc" width="560" height="92" role="img" aria-label="Kinder im Kita- und Schulalter im Zeitverlauf"></canvas><div id="kidTip" hidden></div></div>
  <div id="kidLeg" class="hhleg"></div>
+ </section>
+ <section data-pane="cmp" hidden>
  <h2>Echte Bebauung</h2>
  <div id="cmpMode" class="seg"><button type="button" data-m="jahr" aria-pressed="true">Stand Spieljahr</button><button type="button" data-m="heute" aria-pressed="false">Heute</button></div>
  <p class="mute" style="font-size:12px;margin:6px 0 4px">Vergleich mit den echten Gebäuden, <span id="cmpY"></span></p>
  <div id="cmp" class="cmpt"></div>
  <p id="cmpM" style="font-size:13px;margin:8px 0 4px"></p>
  <p class="mute" style="font-size:11.5px;margin:4px 0 0">Echte Grundrisse aus ALKIS, heutiger Stand: abgerissene Häuser fehlen. Baujahre nur als Zeitraum: aus den Luftbildern 1959–1979 eingegrenzt, aus der Denkmaldatenbank oder als Dekade aus dem Umweltatlas abgeleitet. „möglich“: Häuser, deren Bauzeitraum das Jahr einschließt. Die Ansicht „Echte Bebauung“ zeigt die Umrisse auf dem Spielfeld, gestrichelt, wo das Baujahr nur abgeleitet oder noch offen ist.</p>
- <h2>Ansicht</h2>
- <div id="views"></div>
- <div id="legend"><span><i style="background:#80c878"></i>Häuser</span><span><i style="background:#28965a"></i>Großsiedlung</span><span><i style="background:#4682f0"></i>Läden</span><span><i style="background:#28b4c8"></i>Büros</span><span><i style="background:#3c3c46"></i>DDR</span></div>
- <h2>Meldungen</h2>
+ </section>
+ <section data-pane="log" hidden>
  <ul id="log"></ul>
- <h2>Über das Spiel</h2>
+ </section>
+ <section data-pane="hilfe" hidden>
  <details><summary>Wie es funktioniert</summary>
-  <p>Zieh Straßen vom Rand des Spielfelds ins Feld, gerade in jedem Winkel oder geschwungen (ziehen, loslassen, biegen, klicken). Nur Straßen, die mit dem Rand verbunden sind, bringen Zuzug; rot getönte Straßen hängen in der Luft. Weise daneben Zonen aus. Gebaut wird von selbst, wenn die Nachfrage-Balken oben steigen.</p>
+  <p>Straßen: ziehen oder Anfang und Ende klicken, Weiterklicken setzt die Straße fort, Esc oder Rechtsklick beendet. Die Straße rastet am Rand des Spielfelds (weiße Linie), an bestehenden Straßen und an runden Winkeln ein; mit gedrückter Umschalttaste geht es frei. <kbd>C</kbd> wechselt zu geschwungen (ziehen, loslassen, biegen, klicken). Die Vorschau ist grün, wenn gebaut werden kann, und rot, wo etwas im Weg steht. Nur Straßen, die mit dem Rand verbunden sind, bringen Zuzug; rot getönte Straßen hängen in der Luft.</p>
+  <p>Häuser, die 1959 schon standen, stehen als graue Klötze auf dem Feld. Durch sie hindurch wird nichts gebaut. Wer Platz braucht, reißt sie mit „Abreißen“ ab; das kostet je nach Größe (30.000 DM plus 120 DM je Quadratmeter Geschossfläche, ausgedacht).</p>
+  <p> Weise neben den Straßen Zonen aus. Gebaut wird von selbst, wenn die Nachfrage-Balken oben steigen.</p>
   <p>Bewohner wollen Schulen, Kitas, Parks, Läden und eine U-Bahn in der Nähe, keinen Lärm von Hauptstraßen und keine Verschattung durch hohe Häuser im Süden. Zufriedene Häuser wachsen eine Stufe höher. Großsiedlungen brauchen Fernwärme.</p>
   <p>Bewohner sind Haushalte: Alleinlebende, Paare, Familien und Ältere. Sie durchlaufen Lebensphasen. Paare bekommen Kinder, die Kinder kommen erst in die Kita, dann in die Schule und ziehen mit gut 20 aus. Eltern werden zu Paaren, später zu Älteren. Jede Art braucht anderes: Familien Schule und Kita, Alleinlebende die U-Bahn, Ältere Läden, Ruhe und Grün. Passt der Ort nicht, ziehen sie weg. Ausziehende Kinder suchen zuerst eine Wohnung in der Siedlung. Volle Kitas und Schulen zählen nur so weit, wie Plätze da sind.</p>
   <p>Bus und Straßenbahn: Klicke Haltestellen nacheinander auf Straßen, die Straßenbahn fährt nur auf Hauptstraßen und braucht ein Gleis. Wer nahe einer Haltestelle wohnt, ist zufriedener, vor allem Alleinlebende und Ältere, und lässt öfter das Auto stehen. Der Takt (alle 20, 10 oder 5 Minuten) bestimmt, wie viele Fahrzeuge fahren, was der Betrieb kostet und wie viele Fahrgäste Platz finden. Volle Wirkung hat eine Linie nur, wenn sie bis an den Rand fährt oder an einem U-Bahnhof hält.</p>
@@ -158,17 +221,24 @@ details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font
   <p>Gespeichert wird von selbst in diesem Browser, jedes Spiel als eigener Stand. „Link teilen“ packt deinen Stadtplan in einen Link: Straßen, Zonen, U-Bahn, Bus- und Bahnlinien, Gebäude, Bäume, Datum, Kasse und Aufgabe. Wer ihn öffnet, bekommt die Stadt als eigenen Spielstand. Die Bewohner werden dort neu ausgewürfelt. Der Plan steckt im Link selbst, hochgeladen wird nichts.</p></details>
  <details><summary>Was echt ist und was nicht</summary>
   <p>Das Luftbild von 1959 deckt das Spielfeld nicht ganz ab. Die Ränder im Norden und Süden (jenseits der gestrichelten Linie) zeigen deshalb das Luftbild von 1969: Dort sind schon Häuser und Baustellen zu sehen, auch der Gropiusstadt, die es 1960 noch nicht gab. Gesperrt sind im Spiel trotzdem nur die Häuser, die 1959 schon standen.</p>
-  <p>Echt sind die Luftbilder von 1959 und 1969, die Lage der damals schon stehenden Häuser (sie blockieren das Bauen), die Umrisse in der Ansicht „Echte Bebauung“ samt ihren Baujahr-Zeiträumen und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
+  <p>Die Häuser von 1959 sind die Grundrisse aus ALKIS (heutiger Stand), hochgezogen auf ihre Geschosszahl, ohne echte Fassaden. Welche 1959 schon standen, ist teils belegt (Baujahr bis 1959 aus Luftbild-Datierung oder Denkmalliste), meist aber aus dem Luftbild von 1959 geschätzt: Wo das Baujahr unsicher ist, zählt ein kleines oder niedriges Haus als Bestand, wenn das Luftbild an der Stelle Bebauung zeigt. Häuser, die damals standen und später abgerissen wurden, fehlen, weil ALKIS sie nicht mehr kennt.</p>
+  <p>Echt sind die Luftbilder von 1959 und 1969, die Grundrisse der Häuser, die Umrisse in der Ansicht „Echte Bebauung“ samt ihren Baujahr-Zeiträumen und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
   <p>Alles andere ist Spiel: Aufgaben, Stufen, Ereignisse, Haushalte und Lebensphasen, Kosten, Steuern, Nachfrage, Bauformen, Zufriedenheit und Verkehr sind ausgedacht und sagen nichts über die echte Planung der Gropiusstadt. Die echte Bebauung zeigt die Karte.</p></details>
- <p class="row" style="margin-top:12px"><button id="slotsBtn" class="btn" type="button">Spielstände</button><button id="shareBtn" class="btn" type="button">Link teilen</button><button id="newGame" class="btn" type="button">Neues Spiel</button></p>
+  </section>
+ </div>
+ <div class="foot"><button id="slotsBtn" class="btn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7"/></svg>Spielstände</button><button id="shareBtn" class="btn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>Link teilen</button><button id="newGame" class="btn" type="button"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Neues Spiel</button></div>
 </aside>
+<details id="viewBox" class="glass" open><summary><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg>Ansicht: <b id="viewName">Normal</b></summary>
+ <div id="views"></div>
+ <div id="legend"><span><i style="background:#80c878"></i>Häuser</span><span><i style="background:#28965a"></i>Großsiedlung</span><span><i style="background:#4682f0"></i>Läden</span><span><i style="background:#28b4c8"></i>Büros</span><span><i style="background:#3c3c46"></i>DDR</span></div>
+</details>
 
 <div id="sel" class="glass" hidden></div>
 <div id="dlg" hidden></div>
 
 <nav id="bot" aria-label="Werkzeuge">
  <div id="tools" class="glass" hidden></div>
- <div class="glass" style="display:flex;flex-direction:column;align-items:center"><div id="cats"></div><div id="toolOpts" class="seg" hidden></div><div id="toolInfo"></div></div>
+ <div id="dock" class="glass"><div id="cats" role="toolbar" aria-label="Werkzeug-Gruppen"></div><div id="toolRow"><div id="toolOpts" class="seg" hidden></div><div id="toolInfo"></div></div></div>
 </nav>
 <div id="tip" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>

@@ -633,21 +633,36 @@ const TOOLS=[
  {id:'bullm',cat:'Abriss',k:'bull',metro:1,n:'Tunnel entfernen',d:'',hint:'Fläche aufziehen: auch U-Bahn-Tunnel entfernen.'}];
 const VIEWS=[['normal','Normal'],['echt','Echte Bebauung'],['hh','Haushalte'],['baum','Bäume'],['glueck','Zufriedenheit'],['verkehr','Verkehr'],['schule','Schulen'],['kita','Kitas'],['park','Parks'],['laden','Läden'],['heiz','Fernwärme'],['feuer','Feuerwachen'],['ubahn','U-Bahn'],['bus','Bus und Tram']];
 // ---------- Oberfläche ----------
+const ICP={'Straßen':'M8 21 10.5 3M16 21 13.5 3M12 6v1.5M12 11v2M12 17v2','Zonen':'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','Dienste':'M3 21h18M5 21V10l7-5 7 5v11M10 21v-5h4v5M12 5V2.5h3',
+ 'Grün':'M12 22v-7M12 2.5c-3.2 0-5.5 2.6-5.5 5.6 0 .8.2 1.6.5 2.3A3.8 3.8 0 0 0 8.5 17h7a3.8 3.8 0 0 0 1.5-6.6c.3-.7.5-1.5.5-2.3 0-3-2.3-5.6-5.5-5.6z','U-Bahn':'M7 3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM4 10h16M8 21l2-4M16 21l-2-4M8 13.5h.01M16 13.5h.01',
+ 'Bus und Tram':'M6 3h12a2 2 0 0 1 2 2v12H4V5a2 2 0 0 1 2-2zM4 11h16M7 20v-3M17 20v-3M7.5 14h.01M16.5 14h.01','Abriss':'M3 20h12M5 20v-4h8v4M13 16l3-7 4 1-1 4M9 16l2-6h3','tree':'M12 22v-7M12 2.5c-3.2 0-5.5 2.6-5.5 5.6 0 .8.2 1.6.5 2.3A3.8 3.8 0 0 0 8.5 17h7a3.8 3.8 0 0 0 1.5-6.6c.3-.7.5-1.5.5-2.3 0-3-2.3-5.6-5.5-5.6z',
+ 'x':'M5 5l14 14M19 5 5 19','metro':'M3 14h18M6 14V9a6 6 0 0 1 12 0v5M3 19h18','park':'M5 20h14M8 20v-5M16 20v-6M8 6a3.5 3.5 0 1 0 0 9 3.5 3.5 0 0 0 0-9zM16 5a4 4 0 1 0 0 9 4 4 0 0 0 0-9z'};
+const icon=(k,c)=>`<svg class="ic" viewBox="0 0 24 24"${c?` style="color:${c}"`:''}><path d="${ICP[k]||ICP.Dienste}"/></svg>`;
+function toolSw(t){if(t.k==='zone')return t.v?`<i class="tsw" style="background:rgb(${ZONE[t.v].col});border-color:rgba(0,0,0,.15)"></i>`:`<i class="tsw">${icon('x')}</i>`;
+ if(t.k==='road')return`<i class="tsw" style="background:${t.v===2?'#e8c15a':'#cfd3da'};color:#2a2d33">${icon('Straßen')}</i>`;
+ if(t.k==='tree')return`<i class="tsw">${icon('tree','#2e9e5b')}</i>`;if(t.k==='metro')return`<i class="tsw">${icon('metro','#1f62b8')}</i>`;
+ if(t.k==='line'){const c=t.v==='tram'?'#c0392b':'#a6206a';return`<i class="tsw">${icon(t.v==='tram'?'U-Bahn':'Bus und Tram',c)}</i>`}
+ if(t.k==='serv'){const k=t.v==='park'?'park':SERV[t.v].metro?'U-Bahn':'Dienste';return`<i class="tsw">${icon(k)}</i>`}
+ if(t.k==='bull')return`<i class="tsw">${icon(t.metro?'metro':'Abriss','#c0392b')}</i>`;return`<i class="tsw">${icon(t.cat)}</i>`}
+function setTab(k){document.querySelectorAll('#side [data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===k));document.querySelectorAll('#side [data-pane]').forEach(p=>p.hidden=p.dataset.pane!==k);if(k==='log'&&$('logDot'))$('logDot').hidden=true;$('side').querySelector('.panes').scrollTop=0}
 function buildUI(){const cats=[...new Set(TOOLS.map(t=>t.cat))];
- $('cats').innerHTML=cats.map(c=>`<button type="button" data-cat="${c}" aria-pressed="false">${c}</button>`).join('');
+ $('cats').innerHTML=cats.map(c=>`<button type="button" data-cat="${c}" aria-pressed="false">${icon(c)}${c}</button>`).join('');
+ $('side').querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)};
+ if(matchMedia('(max-width:1200px)').matches)$('viewBox').open=false;
+ {const T=$('top'),f=()=>document.documentElement.style.setProperty('--topH',T.offsetHeight+'px');f();new ResizeObserver(f).observe(T)}
  $('cats').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;const on=b.getAttribute('aria-pressed')!=='true';document.querySelectorAll('[data-cat]').forEach(x=>x.setAttribute('aria-pressed',x===b&&on));
   $('tools').hidden=!on;renderTools(b.dataset.cat)};
  $('tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;const t=TOOLS.find(x=>x.id===b.dataset.tool);setTool(tool&&tool.id===t.id?null:Object.assign({},t))};
  $('views').innerHTML=VIEWS.map(([k,n])=>`<button type="button" data-view="${k}" aria-pressed="${k===view}">${n}</button>`).join('');
- $('views').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));legend();cmpUI();echtLayers();drawZones();drawRoads();drawBlds();map.triggerRepaint()};
+ $('views').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;$('viewName').textContent=b.textContent;document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));legend();cmpUI();echtLayers();drawZones();drawRoads();drawBlds();map.triggerRepaint()};
  $('speed').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setSpeed(+b.dataset.s)};
  $('cmpMode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;cmpMode=b.dataset.m;document.querySelectorAll('#cmpMode [data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));cmpUI();echtLayers();map.triggerRepaint()};
  $('kidc').onmousemove=kidHover;$('kidc').onmouseleave=kidHover;
  $('tax').oninput=e=>{S.tax=+e.target.value;$('taxL').textContent=S.tax+' %';ui()};
  $('newGame').onclick=()=>chooser(true);$('slotsBtn').onclick=()=>saveDialog();$('shareBtn').onclick=()=>shareDialog();
  $('pTog').onclick=()=>document.body.classList.toggle('pc');
- $('goalChip').onclick=()=>{document.body.classList.toggle('pc',matchMedia('(max-width:900px)').matches);$('side').scrollTop=0}}
-function renderTools(cat){$('tools').innerHTML=TOOLS.filter(t=>t.cat===cat&&!t.hide).map(t=>{const u=unlocked(t.id);return`<button type="button" data-tool="${t.id}" aria-pressed="${tool&&tool.id===t.id}"${u?'':' aria-disabled="true"'}><b>${t.n}</b><span>${u?t.d:lockText(t.id)}</span></button>`}).join('')}
+ $('goalChip').onclick=()=>{document.body.classList.toggle('pc',matchMedia('(max-width:900px)').matches);setTab('stadt')}}
+function renderTools(cat){$('tools').innerHTML=TOOLS.filter(t=>t.cat===cat&&!t.hide).map(t=>{const u=unlocked(t.id);return`<button type="button" data-tool="${t.id}" aria-pressed="${tool&&tool.id===t.id}"${u?'':' aria-disabled="true"'}>${toolSw(t)}<b>${t.n}</b><span>${u?t.d:lockText(t.id)}</span></button>`}).join('')}
 const LEG0=document.getElementById('legend')?document.getElementById('legend').innerHTML:'';
 function legend(){const e=$('legend');if(!e)return;e.innerHTML=view==='echt'?'<span><i class="ol"></i>echt, Baujahr aus Luftbild oder Denkmalliste</span><span><i class="ol dash"></i>Baujahr abgeleitet oder noch offen</span><span><i style="background:#2e9e5b"></i>dein Haus steht wie echt</span><span><i style="background:#9a9a9a"></i>woanders</span>':view==='hh'?HT.map((h,i)=>`<span><i style="background:var(${HCOL[i]})"></i>${h.n}</span>`).join('')+'<span><i style="background:#9a9a9a"></i>leer</span><span style="flex-basis:100%">Farbe: häufigste Haushaltsart im Haus</span>':view==='bus'?'<span><i style="background:rgb(19,138,126)"></i>Haltestelle in der Nähe (kräftiger: dichter Takt, mit Anschluss)</span>'+(S.lines||[]).map(L=>`<span><i style="background:${hex(LCOL[L.col])}"></i>${lname(L)}${L.ok?'':' (unterbrochen)'}</span>`).join(''):LEG0}
 function setCurve(v){if(!tool||tool.k!=='road')return;tool.curve=!!v;gst=null;clearPrev();toolOpts()}
@@ -657,7 +672,7 @@ const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','Sept
 function dateOf(d){const m=Math.floor(d/30),y=1960+Math.floor(m/12);return{m:m%12,y,day:Math.floor(d%30)+1}}
 function ui(){const dt=dateOf(S.day);$('date').textContent=`${MON[dt.m]} ${dt.y}`;$('pop').textContent=(stat.pop||0).toLocaleString('de-DE');
  $('money').textContent=money(S.money);$('money').classList.toggle('neg',S.money<0);$('bal').textContent=(stat.bal>=0?'+':'')+money(stat.bal||0)+' / Monat';$('bal').classList.toggle('neg',(stat.bal||0)<0);
- const D=demand();for(const[z,id]of[[1,'dR'],[3,'dC'],[4,'dO']]){const v=D[z];const e=$(id);e.style.height=Math.abs(v)*100+'%';e.classList.toggle('neg',v<0)}
+ const D=demand();for(const[z,id]of[[1,'dR'],[3,'dC'],[4,'dO']]){const v=D[z];const e=$(id);e.style.width=Math.min(50,Math.abs(v)*50)+'%';e.classList.toggle('neg',v<0)}
  $('jobs').textContent=((stat.jobsShop||0)+(stat.jobsOffice||0)).toLocaleString('de-DE');
  const inc=stat.inc||{},out=stat.out||{};
  $('budget').innerHTML=Object.entries(inc).map(([k,v])=>`<span>${k}</span><b class="pos">+${dm(v)}</b>`).join('')+Object.entries(out).map(([k,v])=>`<span>${k}</span><b>−${dm(v)}</b>`).join('');
@@ -681,7 +696,7 @@ function kidHover(e){const c=$('kidc'),r=c.getBoundingClientRect(),h=kidChart.h|
  t.hidden=false;t.style.left=Math.min(r.width-150,Math.max(0,e.clientX-r.left-70))+'px';t.innerHTML=`<b>${MON[d.m]} ${d.y}</b><br>Kita-Alter ${fmtN(h[n][3])}<br>Schulalter ${fmtN(h[n][4])}`;kidChart()}
 function spark(){const c=$('spark'),x=c.getContext('2d'),h=S.hist;x.clearRect(0,0,c.width,c.height);if(h.length<2)return;const m=Math.max(100,...h.map(r=>r[1]));
  x.strokeStyle=getComputedStyle(document.body).getPropertyValue('--acc')||'#2e9e5b';x.lineWidth=2;x.beginPath();h.forEach((r,n)=>{const px=n/(h.length-1)*c.width,py=c.height-r[1]/m*(c.height-4)-2;n?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
-function note(t){const d=dateOf(S.day);S.log.push([`${MON[d.m].slice(0,3)} ${d.y}`,t]);if(S.log.length>60)S.log.shift();toast(t);if($('log'))ui()}
+function note(t){const d=dateOf(S.day);S.log.push([`${MON[d.m].slice(0,3)} ${d.y}`,t]);{const dt=$('logDot'),lb=document.querySelector('[data-tab=log]');if(dt&&lb&&lb.getAttribute('aria-selected')!=='true')dt.hidden=false}if(S.log.length>60)S.log.shift();toast(t);if($('log'))ui()}
 function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,3200)}
 function select(b){if(selL){selL=null;dirty.roads=1}sel=b;const e=$('sel');dirty.blds=1;if(!b){e.hidden=true;return}e.hidden=false;
  if(b.s){const s=SERV[b.s];e.innerHTML=`<button class="x" type="button" aria-label="Schließen">×</button><h3>${s.n}</h3><p class="mute">Unterhalt ${money(s.u)} im Monat${s.r?', Reichweite '+s.r+' m':''}.${b.s==='bahnhof'?(stationLive(b)?' Am Netz.':' <b>Nicht am Netz:</b> Der Tunnel muss bis zum Nordrand führen.'):''}</p><button class="btn" type="button" data-del>Abreißen</button>`}
