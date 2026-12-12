@@ -22,11 +22,23 @@ const SERV={
  heiz:{n:'Heizwerk',w:4,d:3,bw:30,bd:22,g:3,k:12e6,u:60e3,r:1300,col:0x6b6f78},
  feuer:{n:'Feuerwache',w:3,d:2,bw:26,bd:16,g:2,k:3e6,u:25e3,r:1100,col:0xb8463c},
  bahnhof:{n:'U-Bahnhof',w:3,d:1,bw:28,bd:8,g:1,k:4e6,u:20e3,r:600,col:0x1f5aa6,metro:1}};
+// ---------- Haushalte (Spielregeln, nicht historisch) ----------
+// Eine Gruppe g=[Art, Anzahl Haushalte, Monate in der Lebensphase]. Arten: 0 allein, 1 Paar, 2 Familie, 3 Ältere.
+const HT=[{n:'Allein',p:1},{n:'Paar',p:2},{n:'Familie',p:2},{n:'Ältere',p:1.6}];
+// Gewichte je Art auf die Standortfaktoren (fehlt ein Eintrag: 1). Bewertet wird der Ort, nicht die Menschen.
+const HW=[{Schule:0,Kita:0,'U-Bahn':1.5,Läden:1.1,Park:.7,Lärm:.8},{Schule:.3,Kita:.4,'U-Bahn':1.2},{Schule:1.6,Kita:1.6,Park:1.3,'U-Bahn':.8,Lärm:1.2},{Schule:0,Kita:0,Läden:1.6,Park:1.2,Lärm:1.4,Feuerwache:1.3}];
+const MIX={1:[.05,.25,.55,.15],2:[.15,.25,.45,.15]},START_M=[60,72,96,120];
+const KID=[[1,.9],[4,.9]];// Kinder kommen im 1. und 4. Jahr der Familienphase, je 0,9 im Mittel
+function kidsOf(y){const r={baby:0,kita:0,schule:0,jung:0};for(const[o,w]of KID){const a=y-o;if(a<0||a>=20)continue;r[a<1?'baby':a<6?'kita':a<16?'schule':'jung']+=w}return r}
+function persons(g){if(g[0]!==2)return HT[g[0]].p*g[1];const k=kidsOf(g[2]/12);return(2+k.baby+k.kita+k.schule+k.jung)*g[1]}
+function unitsOf(b){if(b.s||b.z>2)return 0;if(b.z===1)return[1,2,4][b.lvl];const f=FORM[2][b.lvl];return Math.round(f.bw*f.bd*f.g*.75/70)}
+const hhN=b=>(b.hh||[]).reduce((a,g)=>a+g[1],0);
+const sr=x=>Math.floor(x)+(Math.random()<x%1?1:0);// zufällig gerundet
 const TREE_K=1500,METRO_K=200e3,METRO_U=900,TAXBASE={res:25,shop:40,office:55};// DM je Person/Arbeitsplatz und Monat bei 10 %
 const START_MONEY=60e6,DAY_MS=[0,220,90,35];
 // ---------- Zustand ----------
 let S;
-function fresh(){return{road:new Uint8Array(N),zone:new Uint8Array(N),metro:new Uint8Array(N),bld:new Int32Array(N),
+function fresh(){return{out:0,moved:0,road:new Uint8Array(N),zone:new Uint8Array(N),metro:new Uint8Array(N),bld:new Int32Array(N),
  B:[],segs:[],trees:[],money:START_MONEY,day:0,tax:10,log:[],hist:[],flags:{},nextId:1,sc:'frei',ms:0,ev:null,over:null}}
 const blocked=new Uint8Array(N); // 1 Bestand 1959, 2 jenseits der Landesgrenze
 const conn=new Uint8Array(N),mconn=new Uint8Array(N),cov={schule:new Uint8Array(N),kita:new Uint8Array(N),park:new Uint8Array(N),heiz:new Uint8Array(N),feuer:new Uint8Array(N),bahnhof:new Uint8Array(N),laden:new Uint8Array(N),baum:new Uint8Array(N)};
@@ -140,7 +152,7 @@ function lotAngle(i,j,ax){// Drehung des Gebäudes nach der Richtung der angrenz
 function growthF(){return S.ev&&S.ev.id==='winter'?.4:1}
 // Kapazität eines Gebäudes
 function capOf(b){if(b.s){const s=SERV[b.s];return{res:0,jobs:Math.round(s.bw*s.bd*Math.max(1,s.g)/60)}}const f=FORM[b.z][b.lvl],fl=f.bw*f.bd*f.g;
- if(b.z<=2)return{res:Math.round(fl*.75/70*2.5),jobs:0};return{res:0,jobs:Math.round(fl/(b.z===3?45:25))}}
+ if(b.z<=2)return{res:Math.round(unitsOf(b)*3.6),jobs:0};return{res:0,jobs:Math.round(fl/(b.z===3?45:25))}}
 const bHeight=b=>b.s?(SERV[b.s].g?SERV[b.s].g*3.6+1:.6):FORM[b.z][b.lvl].g*3+1;
 // ---------- Netze und Reichweiten ----------
 function connectivity(){conn.fill(0);const q=[];
@@ -159,11 +171,34 @@ function heights(){hmap.fill(0);for(const b of S.B){const h=bHeight(b);for(const
 // ---------- Zufriedenheit ----------
 function factors(b){const ks=cellsOf(b);const avg=a=>{let s=0;for(const k of ks)s+=a[k];return s/ks.length/255};
  const f={};
- if(b.z<=2){f.Schule=avg(cov.schule)*16;f.Kita=avg(cov.kita)*6;f.Park=avg(cov.park)*12;f.Läden=avg(cov.laden)*12;f['U-Bahn']=avg(cov.bahnhof)*(b.z===2?16:8);f.Feuerwache=avg(cov.feuer)*6;
+ if(b.z<=2){const sR=stat.seatR==null?1:stat.seatR,kR=stat.kitaR==null?1:stat.kitaR;f.Schule=avg(cov.schule)*16*sR;f.Kita=avg(cov.kita)*8*kR;f.Park=avg(cov.park)*12;f.Läden=avg(cov.laden)*12;f['U-Bahn']=avg(cov.bahnhof)*(b.z===2?16:8);f.Feuerwache=avg(cov.feuer)*6;
   f.Fernwärme=b.z===2?(avg(cov.heiz)>.05?10:-14):avg(cov.heiz)*4;f.Bäume=avg(cov.baum)*8;f.Lärm=-avg(noise)*12*(1-.4*avg(cov.baum));f.Verschattung=-shade(b)*18}
  else{f.Kundschaft=Math.min(1,(stat.pop||0)/4000)*14;f['U-Bahn']=avg(cov.bahnhof)*12;f.Feuerwache=avg(cov.feuer)*6;f.Verkehr=-Math.min(1,jam(b))*14;f.Park=avg(cov.park)*4}
  f.Steuern=-(S.tax-10)*2.5;
  if(!roadOK(b))f['Keine Straße']=-40;return f}
+function fitFor(f,t){let h=50;for(const k in f){const w=HW[t][k];h+=f[k]*(w===undefined?1:w)}return Math.max(0,Math.min(100,Math.round(h)))}
+function hhMonth(b,f,dz,ok){// Lebenslauf, Auszug, Zuzug für ein Wohnhaus; liefert Kinderzahlen
+ const U=unitsOf(b);b.hh=b.hh||[];let H=b.hh;const fit=HT.map((_,t)=>fitFor(f,t));const neu=[];
+ for(const g of H){g[2]++;const t=g[0],m=g[2];
+  if(t===0){const c=Math.min(g[1],sr(g[1]*.012));if(c){g[1]-=c;neu.push([1,c,0])}}
+  else if(t===1){if(m<120){const c=Math.min(g[1],sr(g[1]*.015));if(c){g[1]-=c;neu.push([2,c,0])}}else if(m>=480){g[0]=3;g[2]=0}}
+  else if(t===2){if(m===252||m===288)S.out+=.9*g[1];if(m>=288){g[0]=1;g[2]=360}}
+  else{const c=Math.min(g[1],sr(g[1]*.005));g[1]-=c}
+  // Wegzug, wenn der Ort für diese Art nicht passt
+  const ft=fit[g[0]],p=!ok?.2:ft<30?.05:ft<45?.012:.002,c=Math.min(g[1],sr(g[1]*p));g[1]-=c;S.moved+=c}
+ H.push(...neu);
+ // Zuzug: zuerst ausziehende Kinder aus der Siedlung, dann von außen nach Art des Hauses und wie gut der Ort passt
+ let free=U-hhN(b);
+ if(ok&&dz>0&&free>0){let a=Math.min(free,Math.max(1,sr(U*.15*dz)));const take=Math.min(a,Math.floor(S.out));if(take){H.push([0,take,0]);S.out-=take;a-=take}
+  const w=MIX[b.z].map((x,t)=>x*Math.pow(fit[t]/50,2)),ws=w.reduce((x,y)=>x+y,0)||1,cnt=[0,0,0,0];
+  for(let n=0;n<a;n++){let r=Math.random()*ws,t=0;while(t<3&&(r-=w[t])>0)t++;cnt[t]++}
+  cnt.forEach((c,t)=>{if(c)H.push([t,c,Math.floor(Math.random()*START_M[t])])})}
+ // zusammenfassen und überzählige Haushalte (nach Abstieg) ausziehen lassen
+ H=H.filter(g=>g[1]>0).sort((x,y)=>x[0]-y[0]||x[2]-y[2]);const M=[];for(const g of H){const l=M[M.length-1];if(l&&l[0]===g[0]&&Math.abs(l[2]-g[2])<6)l[1]+=g[1];else M.push(g)}
+ let over=M.reduce((x,g)=>x+g[1],0)-U;while(over>0&&M.length){const g=M[(Math.random()*M.length)|0];g[1]--;over--;if(!g[1])M.splice(M.indexOf(g),1)}
+ b.hh=M;let pp=0,hs=0,hn=0;const k={baby:0,kita:0,schule:0,jung:0};
+ for(const g of M){pp+=persons(g);hs+=fit[g[0]]*g[1];hn+=g[1];if(g[0]===2){const q=kidsOf(g[2]/12);for(const x in k)k[x]+=q[x]*g[1]}}
+ b.occ=Math.round(pp);b.happy=hn?Math.round(hs/hn):Math.round(MIX[b.z].reduce((x,v,t)=>x+v*fit[t],0));b.fit=fit;return k}
 function shade(b){// Licht und Luft: Anteil der Felder südlich, deren Bebauung über einen 22°-Winkel ragt (Erdgeschoss)
  const t=Math.tan(22*Math.PI/180);let n=0,s=0;for(let i=b.i;i<b.i+b.w;i++){n++;for(let d=1;d<=10;d++){const j=b.j-d;if(j<0)break;const h=hmap[idx(i,j)];if(h>(d-.5)*CS*t+1.5){s++;break}}}return n?s/n:0}
 function jam(b){let m=0;for(const[di,dj]of[[0,-1],[0,1],[-1,0],[1,0]])for(const k of cellsOf(b)){const i=k%GW+di,j=((k/GW)|0)+dj;if(inG(i,j)){const kk=idx(i,j);if(S.road[kk])m=Math.max(m,traffic[kk]/(30*ROAD[S.road[kk]].cap))}}return m}
@@ -172,28 +207,34 @@ function roadOK(b){for(let j=b.j-1;j<=b.j+b.h;j++)for(let i=b.i-1;i<=b.i+b.w;i++
 function month(){let pop=0,jobsShop=0,jobsOffice=0,cap=0,unh=0,resB=0,kids=0;
  const D=demand();heights();
  let hsum=0,hw=0,shaded=0,resN=0,reach=0,parkR=0;
+ const HHc=[0,0,0,0],K={baby:0,kita:0,schule:0,jung:0};S.moved=0;
  for(const b of S.B){b.age++;const c=capOf(b);
-  if(!b.s&&b.bt<=0){const f=factors(b);let h=50;for(const v of Object.values(f))h+=v;b.happy=Math.max(0,Math.min(100,Math.round(h)));
-   const capN=c.res||c.jobs,z=b.z,dz=D[z];
-   if(roadOK(b)){const tgt=b.happy<25?capN*.4:capN;const step=Math.max(1,Math.round(capN*.18*(dz>0?1:.3)));b.occ=b.occ<tgt?Math.min(tgt,b.occ+step):Math.max(Math.round(tgt),b.occ-step)}else b.occ=Math.max(0,b.occ-Math.ceil(capN*.2));
+  if(!b.s&&b.bt<=0){const f=factors(b);const capN=c.res||c.jobs,z=b.z,dz=D[z];
+   if(z<=2){const q=hhMonth(b,f,dz,roadOK(b));for(const x in K)K[x]+=q[x];for(const g of b.hh)HHc[g[0]]+=g[1]}
+   else{let h=50;for(const v of Object.values(f))h+=v;b.happy=Math.max(0,Math.min(100,Math.round(h)))}
+   const full=z<=2?hhN(b)>=unitsOf(b)*.9:b.occ>=capN*.9;
+   if(z<=2){}else if(roadOK(b)){const tgt=b.happy<25?capN*.4:capN;const step=Math.max(1,Math.round(capN*.18*(dz>0?1:.3)));b.occ=b.occ<tgt?Math.min(tgt,b.occ+step):Math.max(Math.round(tgt),b.occ-step)}else b.occ=Math.max(0,b.occ-Math.ceil(capN*.2));
    // Aufstieg
-   const need=[0,58,72][b.lvl+1];if(b.lvl<2&&b.age>(b.lvl+1)*10&&b.happy>=need&&b.occ>=capN*.9&&Math.random()<.08&&(b.z!==2||b.lvl<1||cov.bahnhof[idx(b.i,b.j)]>0||b.lvl===0)){b.lvl++;dirty.blds=1;if(b.z===2&&b.lvl===2&&!S.flags.punkt){S.flags.punkt=1;note('Das erste Punkthochhaus steht.')}}
-   b.bad=b.happy<18?b.bad+1:0;if(b.bad>8){note(`${FORM[b.z][b.lvl].n} verlassen: zu unzufrieden.`);b.occ=0;b.bad=0;if(b.lvl>0){b.lvl--;dirty.blds=1}}
+   const need=[0,58,72][b.lvl+1];if(b.lvl<2&&b.age>(b.lvl+1)*10&&b.happy>=need&&full&&Math.random()<.08&&(b.z!==2||b.lvl<1||cov.bahnhof[idx(b.i,b.j)]>0||b.lvl===0)){b.lvl++;dirty.blds=1;if(b.z===2&&b.lvl===2&&!S.flags.punkt){S.flags.punkt=1;note('Das erste Punkthochhaus steht.')}}
+   b.bad=b.happy<18?b.bad+1:0;if(b.bad>8){note(`${FORM[b.z][b.lvl].n} verlassen: zu unzufrieden.`);b.occ=0;b.hh=[];b.bad=0;if(b.lvl>0){b.lvl--;dirty.blds=1}}
    if(c.res){pop+=b.occ;cap+=capN;resB+=b.occ;if(b.happy<35)unh+=b.occ;hsum+=b.happy*b.occ;hw+=b.occ;resN++;if(shade(b)>.3)shaded++;const k=idx(b.i,b.j);if(cov.schule[k]&&cov.laden[k]&&cov.bahnhof[k])reach+=b.occ;if(cov.park[k])parkR+=b.occ}else if(b.z===3)jobsShop+=b.occ;else jobsOffice+=b.occ}}
- kids=pop*.17;
- // Schulplätze
- const seats=S.B.filter(b=>b.s==='schule').length*SERV.schule.cap;
- stat={pop,jobsShop,jobsOffice,cap,unhappy:pop?unh/pop:0,seats,kids:Math.round(kids),happy:hw?hsum/hw:0,shaded:resN?shaded/resN:0,reach:pop?reach/pop:0,parks:pop?parkR/pop:0};
+ S.out*=.9;// wer keine Wohnung in der Siedlung findet, zieht anderswohin
+ kids=K.schule;const ready=s=>S.B.filter(b=>b.s===s&&b.bt<=0).length;
+ const seats=ready('schule')*SERV.schule.cap,kitaPl=ready('kita')*SERV.kita.cap;
+ stat={hh:HHc,K,kitaPl,seatR:K.schule>1?Math.min(1,seats/K.schule):1,kitaR:K.kita>1?Math.min(1,kitaPl/K.kita):1,pop,jobsShop,jobsOffice,cap,unhappy:pop?unh/pop:0,seats,kids:Math.round(kids),happy:hw?hsum/hw:0,shaded:resN?shaded/resN:0,reach:pop?reach/pop:0,parks:pop?parkR/pop:0};
  // Haushalt
  const tf=S.tax/10,inc={Einkommensteuer:pop*TAXBASE.res*tf,Gewerbesteuer:(jobsShop*TAXBASE.shop+jobsOffice*TAXBASE.office)*tf};
  const roads=S.road.reduce((a,v)=>a+(v?ROAD[v].u:0),0),metro=S.metro.reduce((a,v)=>a+v,0)*METRO_U;
  const serv=S.B.reduce((a,b)=>a+(b.s?SERV[b.s].u:0),0);const debt=S.money<0?-S.money*.006:0;
  const out={Straßen:roads,'U-Bahn':metro,Dienste:serv,Zinsen:debt};
  const ti=Object.values(inc).reduce((a,v)=>a+v,0),to=Object.values(out).reduce((a,v)=>a+v,0);S.money+=ti-to;stat.inc=inc;stat.out=out;stat.bal=ti-to;
- S.hist.push([S.day,pop,Math.round(S.money)]);if(S.hist.length>480)S.hist.shift();
+ S.hist.push([S.day,pop,Math.round(S.money),Math.round(K.kita),Math.round(K.schule)]);if(S.hist.length>480)S.hist.shift();
  for(const[p,t]of[[1000,'1.000 Einwohner.'],[5000,'5.000 Einwohner – die Siedlung wächst.'],[20000,'20.000 Einwohner.'],[50000,'50.000 Einwohner.']])if(pop>=p&&!S.flags['p'+p]){S.flags['p'+p]=1;note(t)}
  if(S.money<0&&!S.flags.debt){S.flags.debt=1;note('Die Kasse ist im Minus. Zinsen fallen an.')}
  if(stat.kids>seats*1.05&&pop>3000&&!S.flags.school){S.flags.school=1;note('Es fehlen Schulplätze.')}
+ if(K.kita>kitaPl*1.1&&K.kita>150&&!S.flags.kita){S.flags.kita=1;note('Viele junge Familien: es fehlen Kita-Plätze.')}
+ if(S.out>=1&&!S.flags.auszug){S.flags.auszug=1;note('Die ersten Kinder ziehen von zu Hause aus und suchen eine eigene Wohnung.')}
+ S.flags.peakS=Math.max(S.flags.peakS||0,K.schule);if(S.flags.peakS>500&&K.schule<S.flags.peakS*.8&&!S.flags.sinkt){S.flags.sinkt=1;note('Die Schülerzahl sinkt: die Kinder der ersten Familien werden groß.')}
  for(let k=0;k<N;k++)traffic[k]*=.55;
  milestones();events();goals();
  dirty.blds=1;save();ui()}
@@ -294,6 +335,7 @@ function drawRoads(){if(roadMesh){grp.remove(roadMesh);roadMesh.geometry.dispose
 const BCOL={1:[0xc9714f,0xc4684a,0xb9654a],2:[0xebe6dc,0xe2ddd2,0xf2efe8],3:[0x9db8e6,0x8eaee0,0x7fa3db],4:[0xa9c9d6,0x96bccc,0x86b2c4]};
 // Fassaden: Stil je Bautyp (1 Haus, 2 Zeile/Scheibe, 3 Punkthochhaus, 4 Laden, 5 Büro, 6 Dienst, 7 Baustelle, 8 Industrie, 0 schlicht)
 const WALL={1:[0xe9e1d0,0xddd3bf,0xefe7d8],2:[0xece6da,0xe3ddd0,0xf1eee8],3:[0xd9d4c7,0xcfcabd,0xdedbd2],4:[0xa9b6bf,0x9eacb6,0x93a3ae]};
+const HHEX=[0x2f6fd0,0x1b9e8f,0x8a5fd1,0xa66a2c];
 const ROOFC=[0xa4482e,0x8e3b2a,0x9a5a3c,0x6e6a66];
 const hash=(a)=>{const x=Math.sin(a*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 function drawBlds(){let n=0,nr=0;const st=mBld.geometry.attributes.aStyle;
@@ -308,12 +350,12 @@ function drawBlds(){let n=0,nr=0;const st=mBld.geometry.attributes.aStyle;
   b._fp=[gx+ox,gy+oy,ang,w,d];// Grundriss für Bäume
   const build=b.bt>0;if(build){h=Math.max(1.2,h*(.25+.6*(1-b.bt/(b.s?30:b.z===2?45:20))));col=0xc9c1b1;style=7}
   if(b.s==='park')continue;
-  if(view==='glueck'&&!b.s){const t=b.happy/100;Cc.setRGB(1-t*.8,.25+t*.6,.3);col=Cc.getHex()}else if(!b.s&&b.occ===0&&!build){Cc.setHex(col).multiplyScalar(.7);col=Cc.getHex()}if(sel===b)col=0xff6a1a;
+  if(view==='hh'&&!b.s&&b.z<=2){const c=[0,0,0,0];for(const g of b.hh||[])c[g[0]]+=g[1];const m=Math.max(...c);col=m?HHEX[c.indexOf(m)]:0x9a9a9a}else if(view==='glueck'&&!b.s){const t=b.happy/100;Cc.setRGB(1-t*.8,.25+t*.6,.3);col=Cc.getHex()}else if(!b.s&&b.occ===0&&!build){Cc.setHex(col).multiplyScalar(.7);col=Cc.getHex()}if(sel===b)col=0xff6a1a;
   put(gx+ox,gy+oy,0,ang,w,d,Math.max(.6,h),col,style,seed);
   if(build&&(b.s||b.z===2)){const ch=bHeight(b)+10;put(gx+w*.45,gy+d*.6,0,0,1.6,1.6,ch,0x7d838e,0,0);put(gx+w*.45-8,gy+d*.6,ch-1.2,0,26,1.2,1.2,0x7d838e,0,0);continue}
   if(build)continue;
   // Satteldach für Häuser, Dachaufbau für Hochhäuser
-  if(b.z===1&&nr<8000){M4.compose(V.set(gx+ox,gy+oy,h),Q.setFromAxisAngle(Z,ang),SC.set(w*1.06,d*1.14,d*.42));mRoof.setMatrixAt(nr,M4);Cc.setHex(sel===b?0xff6a1a:ROOFC[(seed*7|0)%ROOFC.length]);mRoof.setColorAt(nr,Cc);nr++}
+  if(b.z===1&&nr<8000){M4.compose(V.set(gx+ox,gy+oy,h),Q.setFromAxisAngle(Z,ang),SC.set(w*1.06,d*1.14,d*.42));mRoof.setMatrixAt(nr,M4);Cc.setHex(sel===b?0xff6a1a:view==='hh'||view==='glueck'?col:ROOFC[(seed*7|0)%ROOFC.length]);mRoof.setColorAt(nr,Cc);nr++}
   if(style===2||style===3||style===5){const c=Math.cos(ang),sn=Math.sin(ang),dx=-w*.25;put(gx+ox+dx*c,gy+oy+dx*sn,h,ang,Math.min(8,w*.3),Math.min(6,d*.5),2.6,0xb9b4aa,0,0)}
   if(b.s==='heiz')put(gx+w*.3,gy,0,0,4,4,42,0x55585f,0,0);
   if(b.s==='bahnhof')put(gx,gy,0,ang,6,4,4.5,0x1f5aa6,0,0)}
@@ -322,7 +364,7 @@ function drawBlds(){let n=0,nr=0;const st=mBld.geometry.attributes.aStyle;
 const LOTC={garten:[104,140,72,150],rasen:[118,158,86,140],pflaster:[168,166,158,150],park:[96,148,70,175],hof:[184,176,158,150]};
 let lotCache=new Map();function lotKind(id){const b=S.B.find(x=>x.id===id);if(!b)return'pflaster';if(b.s)return b.s==='park'?'park':b.s==='schule'||b.s==='kita'?'hof':'pflaster';return b.z===1?'garten':b.z===2?'rasen':'pflaster'}
 const OVL={baum:[60,130,60],schule:[217,180,74],kita:[232,160,184],park:[79,154,74],heiz:[230,120,60],feuer:[184,70,60],bahnhof:[47,111,214],laden:[70,130,240]};
-function drawZones(){const show=view!=='normal'&&view!=='verkehr'&&view!=='glueck'&&view!=='ubahn'?view:null;
+function drawZones(){const show=view!=='normal'&&view!=='verkehr'&&view!=='glueck'&&view!=='ubahn'&&view!=='hh'?view:null;
  for(let k=0;k<N;k++){const p=k*4;let r=0,g=0,b=0,a=0;
   if(blocked[k]===2){r=60;g=60;b=70;a=150}
   else if(show){const v=cov[show==='ubahnr'?'bahnhof':show][k];if(v){[r,g,b]=OVL[show==='ubahnr'?'bahnhof':show];a=Math.round(v*.55)}}
@@ -411,7 +453,7 @@ const TOOLS=[
  {id:'metro',cat:'U-Bahn',k:'metro',n:'U-Bahn-Tunnel',d:'200.000 DM je 10 m',hint:'Ziehen: Tunnel bauen. Anschluss an das Berliner U-Bahn-Netz nur am Nordrand (Richtung Britz und Neukölln).'},
  {id:'bull',cat:'Abriss',k:'bull',n:'Abreißen',d:'Straßen, Gebäude',hint:'Fläche aufziehen: alles darin abreißen. Straßen bringen ein Viertel der Kosten zurück.'},
  {id:'bullm',cat:'Abriss',k:'bull',metro:1,n:'Tunnel entfernen',d:'',hint:'Fläche aufziehen: auch U-Bahn-Tunnel entfernen.'}];
-const VIEWS=[['normal','Normal'],['baum','Bäume'],['glueck','Zufriedenheit'],['verkehr','Verkehr'],['schule','Schulen'],['kita','Kitas'],['park','Parks'],['laden','Läden'],['heiz','Fernwärme'],['feuer','Feuerwachen'],['ubahn','U-Bahn']];
+const VIEWS=[['normal','Normal'],['hh','Haushalte'],['baum','Bäume'],['glueck','Zufriedenheit'],['verkehr','Verkehr'],['schule','Schulen'],['kita','Kitas'],['park','Parks'],['laden','Läden'],['heiz','Fernwärme'],['feuer','Feuerwachen'],['ubahn','U-Bahn']];
 // ---------- Oberfläche ----------
 function buildUI(){const cats=[...new Set(TOOLS.map(t=>t.cat))];
  $('cats').innerHTML=cats.map(c=>`<button type="button" data-cat="${c}" aria-pressed="false">${c}</button>`).join('');
@@ -419,13 +461,16 @@ function buildUI(){const cats=[...new Set(TOOLS.map(t=>t.cat))];
   $('tools').hidden=!on;renderTools(b.dataset.cat)};
  $('tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;const t=TOOLS.find(x=>x.id===b.dataset.tool);setTool(tool&&tool.id===t.id?null:Object.assign({},t))};
  $('views').innerHTML=VIEWS.map(([k,n])=>`<button type="button" data-view="${k}" aria-pressed="${k===view}">${n}</button>`).join('');
- $('views').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawZones();drawRoads();drawBlds();map.triggerRepaint()};
+ $('views').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));legend();drawZones();drawRoads();drawBlds();map.triggerRepaint()};
  $('speed').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setSpeed(+b.dataset.s)};
+ $('kidc').onmousemove=kidHover;$('kidc').onmouseleave=kidHover;
  $('tax').oninput=e=>{S.tax=+e.target.value;$('taxL').textContent=S.tax+' %';ui()};
  $('newGame').onclick=()=>chooser(true);
  $('pTog').onclick=()=>document.body.classList.toggle('pc');
  $('goalChip').onclick=()=>{document.body.classList.toggle('pc',matchMedia('(max-width:900px)').matches);$('side').scrollTop=0}}
 function renderTools(cat){$('tools').innerHTML=TOOLS.filter(t=>t.cat===cat).map(t=>{const u=unlocked(t.id);return`<button type="button" data-tool="${t.id}" aria-pressed="${tool&&tool.id===t.id}"${u?'':' aria-disabled="true"'}><b>${t.n}</b><span>${u?t.d:lockText(t.id)}</span></button>`}).join('')}
+const LEG0=document.getElementById('legend')?document.getElementById('legend').innerHTML:'';
+function legend(){const e=$('legend');if(!e)return;e.innerHTML=view==='hh'?HT.map((h,i)=>`<span><i style="background:var(${HCOL[i]})"></i>${h.n}</span>`).join('')+'<span><i style="background:#9a9a9a"></i>leer</span><span style="flex-basis:100%">Farbe: häufigste Haushaltsart im Haus</span>':LEG0}
 function setSpeed(s){speed=s;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===s))}
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 function dateOf(d){const m=Math.floor(d/30),y=1960+Math.floor(m/12);return{m:m%12,y,day:Math.floor(d%30)+1}}
@@ -436,7 +481,23 @@ function ui(){const dt=dateOf(S.day);$('date').textContent=`${MON[dt.m]} ${dt.y}
  const inc=stat.inc||{},out=stat.out||{};
  $('budget').innerHTML=Object.entries(inc).map(([k,v])=>`<span>${k}</span><b class="pos">+${money(v)}</b>`).join('')+Object.entries(out).map(([k,v])=>`<span>${k}</span><b>−${money(v)}</b>`).join('');
  $('stats').innerHTML=`<span>Wohnungen belegt</span><b>${S.B.filter(b=>!b.s&&b.z<=2&&b.occ>0).length.toLocaleString('de-DE')} Häuser</b><span>Schulplätze</span><b>${(stat.seats||0).toLocaleString('de-DE')} für ${(stat.kids||0).toLocaleString('de-DE')} Kinder</b><span>Unzufrieden</span><b>${Math.round((stat.unhappy||0)*100)} %</b><span>Autos unterwegs</span><b>${cars.length}</b>`;
- goalUI();$('log').innerHTML=S.log.slice(-8).reverse().map(l=>`<li><span>${l[0]}</span> ${l[1]}</li>`).join('');spark();if(sel)select(sel)}
+ hhUI();goalUI();$('log').innerHTML=S.log.slice(-8).reverse().map(l=>`<li><span>${l[0]}</span> ${l[1]}</li>`).join('');spark();if(sel)select(sel)}
+const HCOL=['--h0','--h1','--h2','--h3'];
+function hhBar(c){const t=c.reduce((a,v)=>a+v,0);if(!t)return'<div class="hhbar empty"></div>';return'<div class="hhbar">'+c.map((v,i)=>v?`<i style="flex:${v};background:var(${HCOL[i]})" title="${HT[i].n}: ${fmtN(v)} Haushalte (${Math.round(v/t*100)} %)"></i>`:'').join('')+'</div>'}
+function hhUI(){const c=stat.hh||[0,0,0,0],K=stat.K||{},t=c.reduce((a,v)=>a+v,0);
+ $('hhBar').innerHTML=hhBar(c);$('hhLeg').innerHTML=c.map((v,i)=>`<span><i style="background:var(${HCOL[i]})"></i>${HT[i].n} <b>${t?Math.round(v/t*100):0} %</b></span>`).join('');
+ $('hhStats').innerHTML=`<span>Haushalte</span><b>${fmtN(t)}</b><span>Personen je Haushalt</span><b>${t?((stat.pop||0)/t).toLocaleString('de-DE',{maximumFractionDigits:1}):'–'}</b><span>Kinder im Kita-Alter</span><b${(K.kita||0)>(stat.kitaPl||0)*1.05&&K.kita>20?' class="neg"':''}>${fmtN(K.kita||0)} für ${fmtN(stat.kitaPl||0)} Plätze</b><span>Kinder im Schulalter</span><b${(K.schule||0)>(stat.seats||0)*1.05&&K.schule>20?' class="neg"':''}>${fmtN(K.schule||0)} für ${fmtN(stat.seats||0)} Plätze</b><span>Weggezogen im Monat</span><b>${fmtN(S.moved||0)} Haushalte</b>`;kidChart()}
+function kidChart(){const c=$('kidc'),x=c.getContext('2d'),h=S.hist.filter(r=>r.length>4),W=c.width,Hh=c.height;x.clearRect(0,0,W,Hh);const lg=$('kidLeg');
+ const cs=getComputedStyle(document.body),col=[cs.getPropertyValue('--k0').trim(),cs.getPropertyValue('--k1').trim()],last=h[h.length-1]||[0,0,0,0,0];
+ lg.innerHTML=[['Kita-Alter',3],['Schulalter',4]].map(([n,i],j)=>`<span><i style="background:${col[j]}"></i>${n} <b>${fmtN(last[i])}</b></span>`).join('');
+ kidChart.h=h;if(h.length<2)return;const m=Math.max(50,...h.map(r=>Math.max(r[3],r[4])));
+ x.strokeStyle=cs.getPropertyValue('--rule');x.lineWidth=1;x.beginPath();x.moveTo(0,Hh-1);x.lineTo(W,Hh-1);x.stroke();
+ [3,4].forEach((i,j)=>{x.strokeStyle=col[j];x.lineWidth=4;x.lineJoin='round';x.beginPath();h.forEach((r,n)=>{const px=n/(h.length-1)*(W-8)+4,py=Hh-4-r[i]/m*(Hh-12);n?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()});
+ if(kidChart.hx!=null){const n=Math.round(kidChart.hx*(h.length-1)),px=n/(h.length-1)*(W-8)+4;x.strokeStyle=cs.getPropertyValue('--mute');x.lineWidth=2;x.beginPath();x.moveTo(px,0);x.lineTo(px,Hh);x.stroke();
+  [3,4].forEach((i,j)=>{const py=Hh-4-h[n][i]/m*(Hh-12);x.fillStyle=col[j];x.strokeStyle=cs.getPropertyValue('--panel2');x.lineWidth=4;x.beginPath();x.arc(px,py,8,0,7);x.stroke();x.fill()})}}
+function kidHover(e){const c=$('kidc'),r=c.getBoundingClientRect(),h=kidChart.h||[],t=$('kidTip');if(e.type==='mouseleave'||h.length<2){kidChart.hx=null;t.hidden=true;kidChart();return}
+ kidChart.hx=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));const n=Math.round(kidChart.hx*(h.length-1)),d=dateOf(h[n][0]);
+ t.hidden=false;t.style.left=Math.min(r.width-150,Math.max(0,e.clientX-r.left-70))+'px';t.innerHTML=`<b>${MON[d.m]} ${d.y}</b><br>Kita-Alter ${fmtN(h[n][3])}<br>Schulalter ${fmtN(h[n][4])}`;kidChart()}
 function spark(){const c=$('spark'),x=c.getContext('2d'),h=S.hist;x.clearRect(0,0,c.width,c.height);if(h.length<2)return;const m=Math.max(100,...h.map(r=>r[1]));
  x.strokeStyle=getComputedStyle(document.body).getPropertyValue('--acc')||'#2e9e5b';x.lineWidth=2;x.beginPath();h.forEach((r,n)=>{const px=n/(h.length-1)*c.width,py=c.height-r[1]/m*(c.height-4)-2;n?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
 function note(t){const d=dateOf(S.day);S.log.push([`${MON[d.m].slice(0,3)} ${d.y}`,t]);if(S.log.length>60)S.log.shift();toast(t);if($('log'))ui()}
@@ -444,10 +505,15 @@ function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTime
 function select(b){sel=b;const e=$('sel');dirty.blds=1;if(!b){e.hidden=true;return}e.hidden=false;
  if(b.s){const s=SERV[b.s];e.innerHTML=`<button class="x" type="button" aria-label="Schließen">×</button><h3>${s.n}</h3><p class="mute">Unterhalt ${money(s.u)} im Monat${s.r?', Reichweite '+s.r+' m':''}.${b.s==='bahnhof'?(stationLive(b)?' Am Netz.':' <b>Nicht am Netz:</b> Der Tunnel muss bis zum Nordrand führen.'):''}</p><button class="btn" type="button" data-del>Abreißen</button>`}
  else{const f=FORM[b.z][b.lvl],c=capOf(b),fs=factors(b);e.innerHTML=`<button class="x" type="button" aria-label="Schließen">×</button><h3>${f.n}</h3><p class="mute">${ZONE[b.z].n}, Stufe ${b.lvl+1} von 3, ${f.g} Geschoss${f.g>1?'e':''}</p>
-  <p>${c.res?`${b.occ} von ${c.res} Bewohnern`:`${b.occ} von ${c.jobs} Arbeitsplätzen`} · Zufriedenheit <b>${b.happy}</b></p>
+  ${c.res?selHH(b):`<p>${b.occ} von ${c.jobs} Arbeitsplätzen · Zufriedenheit <b>${b.happy}</b></p>`}
   <ul class="fac">${Object.entries(fs).filter(([,v])=>Math.abs(v)>=.5).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<li><span>${k}</span><b class="${v<0?'neg':'pos'}">${v>0?'+':''}${Math.round(v)}</b></li>`).join('')}</ul>
   <button class="btn" type="button" data-del>Abreißen</button>`}
  e.querySelector('.x').onclick=()=>select(null);e.querySelector('[data-del]').onclick=()=>{removeB(b.id);select(null)};map.triggerRepaint()}
+function selHH(b){const U=unitsOf(b),H=b.hh||[],c=[0,0,0,0];for(const g of H)c[g[0]]+=g[1];const n=c.reduce((a,v)=>a+v,0);const fit=b.fit||[50,50,50,50];
+ let kk={kita:0,schule:0};for(const g of H)if(g[0]===2){const q=kidsOf(g[2]/12);kk.kita+=q.kita*g[1];kk.schule+=q.schule*g[1]}
+ return`<p>${n} von ${U} Wohnung${U>1?'en':''} belegt, ${b.occ} Bewohner${kk.kita+kk.schule>=.5?`, davon ${Math.round(kk.kita)} im Kita- und ${Math.round(kk.schule)} im Schulalter`:''} · Zufriedenheit <b>${b.happy}</b></p>${hhBar(c)}
+ <p class="mute" style="margin:8px 0 2px">Wie gut der Ort passt für</p><ul class="fac">${HT.map((h,i)=>`<li><span><i class="sw" style="background:var(${HCOL[i]})"></i>${h.n}${c[i]?` (${c[i]})`:''}</span><b class="${fit[i]<45?'neg':fit[i]>=60?'pos':''}">${fit[i]}</b></li>`).join('')}</ul>
+ <p class="mute" style="margin:8px 0 2px">Standort</p>`}
 function sound(){}
 // ---------- Fortschritt: Freischaltungen, Ereignisse, Ziele (alles Spielregeln, nicht historisch) ----------
 const MILE=[{pop:0,n:'Siedlungsanfang',t:['road1','curve1','z1','z3','z0','s_kita','s_park','s_schule','bull','tree']},
@@ -511,23 +577,26 @@ function b64(a){let s='';const u=new Uint8Array(a.buffer);for(let i=0;i<u.length
 function ub64(s,T){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer)}
 function rle(a){const o=[];let v=a[0],n=0;for(let i=0;i<a.length;i++){if(a[i]===v&&n<65535)n++;else{o.push(v,n);v=a[i];n=1}}o.push(v,n);return o.join(',')}
 function unrle(s,T){const p=s.split(',').map(Number),a=new T(N);let k=0;for(let i=0;i<p.length;i+=2){a.fill(p[i],k,k+p[i+1]);k+=p[i+1]}return a}
-let lastSave=0;function save(){if(performance.now()-lastSave<2000)return;lastSave=performance.now();try{localStorage.setItem(KEY,JSON.stringify({v:3,segs:S.segs.map(g=>[g.v,g.p.flat().map(x=>Math.round(x*100)/100)]),sc:S.sc,ms:S.ms,ev:S.ev,over:S.over,trees:S.trees.map(t=>[Math.round(t[0]*100)/100,Math.round(t[1]*100)/100,t[2]]),zone:rle(S.zone),metro:rle(S.metro),B:S.B.map(b=>[b.id,b.z||0,b.s||'',b.i,b.j,b.w,b.h,b.ax,b.lvl,b.occ,b.age,b.side?b.side.di:0,b.side?b.side.dj:0,+(b.ang||0).toFixed(3),b.bt||0]),money:S.money,day:S.day,tax:S.tax,log:S.log,hist:S.hist,flags:S.flags,nextId:S.nextId}))}catch(e){}}
+let lastSave=0;function save(){if(performance.now()-lastSave<2000)return;lastSave=performance.now();try{localStorage.setItem(KEY,JSON.stringify({v:3,segs:S.segs.map(g=>[g.v,g.p.flat().map(x=>Math.round(x*100)/100)]),sc:S.sc,ms:S.ms,ev:S.ev,over:S.over,trees:S.trees.map(t=>[Math.round(t[0]*100)/100,Math.round(t[1]*100)/100,t[2]]),zone:rle(S.zone),metro:rle(S.metro),B:S.B.map(b=>[b.id,b.z||0,b.s||'',b.i,b.j,b.w,b.h,b.ax,b.lvl,b.occ,b.age,b.side?b.side.di:0,b.side?b.side.dj:0,+(b.ang||0).toFixed(3),b.bt||0,(b.hh||[]).flat()]),money:S.money,day:S.day,tax:S.tax,log:S.log,hist:S.hist,flags:S.flags,nextId:S.nextId,out:S.out}))}catch(e){}}
 function load(){try{let j=JSON.parse(localStorage.getItem(KEY)||'null');if(!j)j=JSON.parse(localStorage.getItem(KEY2)||'null');if(!j||(j.v!==2&&j.v!==3))return false;S=fresh();S.zone=unrle(j.zone,Uint8Array);S.metro=unrle(j.metro,Uint8Array);
  if(j.v===3){S.segs=j.segs.map(([v,f])=>{const p=[];for(let i=0;i<f.length;i+=2)p.push([f[i],f[i+1]]);return{v,p}});Object.assign(S,{sc:j.sc||'frei',ms:j.ms||0,ev:j.ev||null,over:j.over||null,trees:j.trees||[]})}
  else{const r=unrle(j.road,Uint8Array);for(let k=0;k<N;k++)if(r[k])S.segs.push({v:r[k],p:[[k%GW+.5,((k/GW)|0)+.5]]});S.sc='frei'}// alter Stand: Felder als Einzelstücke, freies Spiel
  rebuildRoad();
- for(const r of j.B){const b={id:r[0],i:r[3],j:r[4],w:r[5],h:r[6],ax:r[7],lvl:r[8],occ:r[9],age:r[10],happy:50,bad:0,ang:r[13]||0,bt:r[14]||0};if(r[2])b.s=r[2];else{b.z=r[1];b.side={di:r[11],dj:r[12],ax:r[7]}}S.B.push(b);for(const k of cellsOf(b))S.bld[k]=b.id}
- Object.assign(S,{money:j.money,day:j.day,tax:j.tax,log:j.log||[],hist:j.hist||[],flags:j.flags||{},nextId:j.nextId});return true}catch(e){console.warn(e);return false}}
+ for(const r of j.B){const b={id:r[0],i:r[3],j:r[4],w:r[5],h:r[6],ax:r[7],lvl:r[8],occ:r[9],age:r[10],happy:50,bad:0,ang:r[13]||0,bt:r[14]||0};if(r[2])b.s=r[2];else{b.z=r[1];b.side={di:r[11],dj:r[12],ax:r[7]};b.hh=[];const f=r[15];if(f)for(let i=0;i+2<f.length;i+=3)b.hh.push([f[i],f[i+1],f[i+2]]);else if(b.occ&&b.z<=2){const n=Math.min(unitsOf(b),Math.round(b.occ/2.8));if(n)b.hh.push([2,n,Math.floor(Math.random()*96)])}}S.B.push(b);for(const k of cellsOf(b))S.bld[k]=b.id}
+ Object.assign(S,{money:j.money,day:j.day,tax:j.tax,log:j.log||[],hist:j.hist||[],flags:j.flags||{},nextId:j.nextId,out:j.out||0});return true}catch(e){console.warn(e);return false}}
 // ---------- Hauptschleife ----------
 let last=performance.now(),acc=0,lastMonth=-1,tickAcc=0;
+function dayStep(trips){S.day+=1;for(const b of S.B)if(b.bt>0&&--b.bt===0){dirty.blds=1;if(b.s)dirty.cov=1}if(S.day%5===0)dirty.blds=1;tryGrow(demand());if(trips&&S.day%2===0)spawnTrips();
+ const m=Math.floor(S.day/30);if(m!==lastMonth){lastMonth=m;month();if(view==='verkehr')dirty.roads=1}
+ chron()}
+function fastForward(days){// nur für Tests: rechnet ohne Zeichnen weiter
+ for(let d=0;d<days;d++){if(dirty.conn){connectivity();dirty.conn=0;dirty.cov=1}if(dirty.cov){coverage();dirty.cov=0;dirty.zones=1}if(dirty.zones){rebuildCand();dirty.zones=0;dirty.zd=1}dayStep(false)}if(dirty.zd){dirty.zones=1;dirty.zd=0}}
 function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  if(dirty.conn){connectivity();dirty.conn=0;dirty.cov=1;dirty.zones=1;dirty.roads=1}
  if(dirty.cov){coverage();dirty.cov=0;dirty.zones=1}
  if(dirty.zones){rebuildCand();drawZones();dirty.zones=0}
  if(dirty.roads){drawRoads();dirty.roads=0}
- if(speed){acc+=dt*1000;const ms=DAY_MS[speed];let steps=0;while(acc>=ms&&steps<6){acc-=ms;steps++;S.day+=1;for(const b of S.B)if(b.bt>0&&--b.bt===0){dirty.blds=1;if(b.s)dirty.cov=1}if(S.day%5===0)dirty.blds=1;tryGrow(demand());if(S.day%2===0)spawnTrips();
-   const m=Math.floor(S.day/30);if(m!==lastMonth){lastMonth=m;month();if(view==='verkehr')dirty.roads=1}
-   chron()}
+ if(speed){acc+=dt*1000;const ms=DAY_MS[speed];let steps=0;while(acc>=ms&&steps<6){acc-=ms;steps++;dayStep(true)}
   stepCars(dt*(speed===3?2.2:speed===2?1.5:1));drawCars();tickAcc+=dt;if(tickAcc>1){tickAcc=0;$('date').textContent=`${MON[dateOf(S.day).m]} ${dateOf(S.day).y}`}}
  if(dirty.blds){drawBlds();dirty.blds=0}
  map.triggerRepaint();requestAnimationFrame(frame)}
@@ -553,5 +622,5 @@ Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg
   lastMonth=Math.floor(S.day/30);$('tax').value=S.tax;$('taxL').textContent=S.tax+' %';
   initScene();buildUI();bind();setTool(null);setSpeed(1);connectivity();coverage();heights();month();$('load').remove();if(!had)chooser(false);requestAnimationFrame(frame)});
 }).catch(e=>{$('load').textContent='Spiel konnte nicht geladen werden.';console.error(e)});
-window.GS={newGame:id=>startGame(id),get goals(){return goalState()},cellLL:(i,j)=>{const l=G2L((i+.5)*CS,(j+.5)*CS);return toLL(l[0],l[1])},select:b=>select(b),get map(){return map},get grp(){return grp},get S(){return S},get stat(){return stat},apply:(id,a,b,c)=>apply(TOOLS.find(t=>t.id===id),a,b,c),setSpeed,cars,blocked};
+window.GS={ff:d=>fastForward(d),newGame:id=>startGame(id),get goals(){return goalState()},cellLL:(i,j)=>{const l=G2L((i+.5)*CS,(j+.5)*CS);return toLL(l[0],l[1])},select:b=>select(b),get map(){return map},get grp(){return grp},get S(){return S},get stat(){return stat},apply:(id,a,b,c)=>apply(TOOLS.find(t=>t.id===id),a,b,c),setSpeed,cars,blocked};
 })();
