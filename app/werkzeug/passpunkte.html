@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passpunkte setzen – Luftbild 1953</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#16181d,#eceef2);--mute:light-dark(#5b606b,#a2a7b3);--rule:light-dark(#dfe0e5,#2c2f38);--bg:light-dark(#fff,#101218);--panel:light-dark(#f4f4f6,#1a1d24);--sel:#ff6a1a;--ok:#2e9e5b;--bad:#c0392b}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{font:14px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-rows:auto 1fr;height:100vh}
+header{padding:10px 14px;border-bottom:1px solid var(--rule);display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font:600 17px Jost,sans-serif;margin:0}
+.mute{color:var(--mute);font-size:13px}
+main{display:grid;grid-template-columns:1fr 1fr 300px;min-height:0}
+.pane{position:relative;border-right:1px solid var(--rule);min-height:0;overflow:hidden;background:#222}
+.pane canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.lab{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.7);color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;pointer-events:none}
+.zb{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
+.zb button{width:32px;height:32px;border:0;border-radius:6px;background:rgba(0,0,0,.7);color:#fff;font-size:18px;cursor:pointer}
+aside{padding:12px 14px;overflow:auto;background:var(--panel)}
+aside h2{font:600 12px Inter;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:14px 0 6px}
+ol{margin:0;padding-left:22px;font-size:13px}li{padding:2px 0}li button{border:0;background:none;color:var(--mute);cursor:pointer;font-size:13px}
+.btn{border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:8px;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer;margin:0 4px 6px 0}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.good{color:var(--ok);font-weight:600}.badv{color:var(--bad);font-weight:600}
+#status{font-size:13px;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--rule)}
+textarea{width:100%;height:90px;font:11px ui-monospace,monospace}
+select{font:inherit;font-size:13px}
+@media (max-width:900px){main{grid-template-columns:1fr;grid-template-rows:40vh 40vh auto}.pane{border-right:0;border-bottom:1px solid var(--rule)}}
+</style>
+</head>
+<body>
+<header>
+ <h1>Passpunkte: Luftbild 1953 einpassen</h1>
+ <span class="mute">Klick links und rechts auf dieselbe Stelle. Mausrad zoomt, Ziehen verschiebt, Punkte lassen sich mit der Maus nachziehen.</span>
+</header>
+<main>
+ <div class="pane"><canvas id="cL"></canvas><span class="lab">Luftbild 5. Juni 1953 (Bild 1953_22_7_9, roh)</span><div class="zb"><button data-z="L+" type="button">+</button><button data-z="L-" type="button">−</button></div></div>
+ <div class="pane"><canvas id="cR"></canvas><span class="lab" id="labR">Orthofoto 2025, lagerichtig</span><div class="zb"><button data-z="R+" type="button">+</button><button data-z="R-" type="button">−</button></div></div>
+ <aside>
+  <div id="status">Lade Bilder …</div>
+  <h2>So geht es</h2>
+  <p class="mute" style="margin:0">Gut sind Straßenkreuzungen und Wegeecken, die es 1953 schon gab: in den Siedlungen von Britz, Buckow und Rudow, an alten Landstraßen und an der Bahn. Felder taugen nicht, die wurden jedes Jahr anders bestellt.<br><br>Ziel: 12 bis 15 Paare, <b>über das ganze Quadrat verteilt</b>, auch in die Ecken und an den Nordrand. Ab 4 Paaren zeigt die Seite, wo der Partnerpunkt etwa liegen müsste (gestrichelter Kreis), und rechnet die Abweichung jedes Paars. Ein Paar mit großer Abweichung ist meist verwechselt.</p>
+  <h2>Rechts zeigen</h2>
+  <select id="refSel"><option value="../lb_2025.jpg">Orthofoto 2025</option><option value="../lb_1959.jpg">Luftbild 1959 (lückenhaft)</option><option value="../lb_1969.jpg">Luftbild 1969</option></select>
+  <h2>Paare</h2>
+  <ol id="list"></ol>
+  <p><button class="btn" id="undo" type="button">Letzten Punkt löschen</button><button class="btn" id="clear" type="button">Alle löschen</button></p>
+  <h2>Ergebnis</h2>
+  <p><button class="btn pri" id="copy" type="button">Kopieren</button><button class="btn" id="dl" type="button">Als Datei laden</button></p>
+  <textarea id="out" readonly aria-label="Passpunkte als JSON"></textarea>
+  <p class="mute">Den Text einfach in den Chat einfügen. Die Punkte bleiben auch nach dem Schließen in diesem Browser gespeichert.</p>
+ </aside>
+</main>
+<script>
+'use strict';
+// Linkes Bild: Ausschnitt aus dem Rohbild ab Zeile 4300, halbe Auflösung -> Rohpixel = (2u, 2v+4300)
+const RAW=(u,v)=>[2*u,2*v+4300];
+// Rechtes Bild: 1 m je Pixel, linke obere Ecke = EPSG:25833 (394180, 5810890)
+const UTM=(x,y)=>[394180+x,5810890-y];
+const KEY='gs-passpunkte-1953';
+let P=JSON.parse(localStorage.getItem(KEY)||'[]'); // [{l:[u,v]|null, r:[x,y]|null}]
+const V={L:{c:document.getElementById('cL'),img:new Image(),s:.15,x:0,y:0},R:{c:document.getElementById('cR'),img:new Image(),s:.3,x:0,y:0}};
+let H=null,Hi=null,hover=null,drag=null;
+function save(){localStorage.setItem(KEY,JSON.stringify(P))}
+// ---------- Homographie (normierte DLT, h33=1) ----------
+function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let p=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[p][i]))p=j;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];if(Math.abs(A[i][i])<1e-12)return null;
+ for(let j=i+1;j<n;j++){const f=A[j][i]/A[i][i];for(let k=i;k<n;k++)A[j][k]-=f*A[i][k];b[j]-=f*b[i]}}const x=new Array(n);for(let i=n-1;i>=0;i--){let s=b[i];for(let k=i+1;k<n;k++)s-=A[i][k]*x[k];x[i]=s/A[i][i]}return x}
+function norm(pts){let mx=0,my=0;pts.forEach(p=>{mx+=p[0];my+=p[1]});mx/=pts.length;my/=pts.length;let d=0;pts.forEach(p=>d+=Math.hypot(p[0]-mx,p[1]-my));d=d/pts.length||1;const s=Math.SQRT2/d;return[[s,0,-s*mx],[0,s,-s*my],[0,0,1]]}
+const mul=(A,B)=>A.map((r,i)=>B[0].map((_,j)=>r.reduce((a,_,k)=>a+A[i][k]*B[k][j],0)));
+const ap=(M,p)=>{const w=M[2][0]*p[0]+M[2][1]*p[1]+M[2][2];return[(M[0][0]*p[0]+M[0][1]*p[1]+M[0][2])/w,(M[1][0]*p[0]+M[1][1]*p[1]+M[1][2])/w]};
+function inv3(m){const[a,b,c]=m[0],[d,e,f]=m[1],[g,h,i]=m[2];const A=e*i-f*h,B=-(d*i-f*g),C=d*h-e*g,D=-(b*i-c*h),E=a*i-c*g,F=-(a*h-b*g),G=b*f-c*e,Hh=-(a*f-c*d),I=a*e-b*d,det=a*A+b*B+c*C;return[[A/det,D/det,G/det],[B/det,E/det,Hh/det],[C/det,F/det,I/det]]}
+function fit(pairs){if(pairs.length<4)return null;const a=pairs.map(p=>p.l),b=pairs.map(p=>p.r);const Ta=norm(a),Tb=norm(b);const A=[],y=[];
+ pairs.forEach((p,i)=>{const[u,v]=ap(Ta,a[i]),[x,w]=ap(Tb,b[i]);A.push([u,v,1,0,0,0,-u*x,-v*x]);y.push(x);A.push([0,0,0,u,v,1,-u*w,-v*w]);y.push(w)});
+ // kleinste Quadrate: Normalengleichungen
+ const N=Array.from({length:8},()=>new Array(8).fill(0)),r=new Array(8).fill(0);for(let k=0;k<A.length;k++)for(let i=0;i<8;i++){r[i]+=A[k][i]*y[k];for(let j=0;j<8;j++)N[i][j]+=A[k][i]*A[k][j]}
+ const h=solve(N,r);if(!h)return null;const Hn=[[h[0],h[1],h[2]],[h[3],h[4],h[5]],[h[6],h[7],1]];return mul(inv3(Tb),mul(Hn,Ta))}
+// ---------- Darstellung ----------
+const COL=['#ffd84a','#4ad8ff','#c9a0ff','#9cff4a','#ffffff','#7aa8ff'];
+function sizeC(v){const r=v.c.getBoundingClientRect(),d=devicePixelRatio||1;v.c.width=r.width*d;v.c.height=r.height*d;v.d=d}
+function toScr(v,p){return[(p[0]*v.s+v.x)*v.d,(p[1]*v.s+v.y)*v.d]}
+function toImg(v,e){const r=v.c.getBoundingClientRect();return[(e.clientX-r.left-v.x)/v.s,(e.clientY-r.top-v.y)/v.s]}
+function draw(k){const v=V[k],x=v.c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.fillStyle='#222';x.fillRect(0,0,v.c.width,v.c.height);
+ x.setTransform(v.s*v.d,0,0,v.s*v.d,v.x*v.d,v.y*v.d);x.imageSmoothingEnabled=v.s<2;if(v.img.complete)x.drawImage(v.img,0,0);x.setTransform(1,0,0,1,0,0);
+ // Umriss des Spielfelds im linken Bild, sobald eine Entzerrung da ist
+ if(k==='L'&&Hi){x.strokeStyle='rgba(255,255,255,.8)';x.setLineDash([8,6]);x.lineWidth=1.5;x.beginPath();[[0,0],[2960,0],[2960,2240],[0,2240]].forEach((p,i)=>{const q=toScr(v,ap(Hi,p));i?x.lineTo(...q):x.moveTo(...q)});x.closePath();x.stroke();x.setLineDash([])}
+ P.forEach((p,i)=>{const q=k==='L'?p.l:p.r;if(!q)return;const[sx,sy]=toScr(v,q),c=(p.l&&p.r)?COL[i%COL.length]:'#ff6a1a',R=9*v.d;
+  x.lineWidth=2*v.d;x.strokeStyle='#000';x.beginPath();x.arc(sx,sy,R,0,7);x.moveTo(sx-R*1.6,sy);x.lineTo(sx+R*1.6,sy);x.moveTo(sx,sy-R*1.6);x.lineTo(sx,sy+R*1.6);x.stroke();
+  x.strokeStyle=c;x.lineWidth=1.2*v.d;x.stroke();x.font=`600 ${12*v.d}px Inter,sans-serif`;x.fillStyle='#000';x.fillText(i+1,sx+R+3*v.d+1,sy-R+1);x.fillStyle=c;x.fillText(i+1,sx+R+3*v.d,sy-R)});
+ // Vorhersage des Partnerpunkts
+ if(H){const last=P[P.length-1];let pr=null;if(last&&last.l&&!last.r&&k==='R')pr=ap(H,last.l);else if(last&&last.r&&!last.l&&k==='L')pr=ap(Hi,last.r);else if(hover&&hover.k!==k)pr=hover.k==='L'?ap(H,hover.p):ap(Hi,hover.p);
+  if(pr){const[sx,sy]=toScr(v,pr);x.strokeStyle='#fff';x.setLineDash([5,4]);x.lineWidth=1.5*v.d;x.beginPath();x.arc(sx,sy,30*v.d,0,7);x.stroke();x.setLineDash([])}}}
+function drawAll(){draw('L');draw('R')}
+// ---------- Eingabe ----------
+function bind(k){const v=V[k],c=v.c;
+ c.addEventListener('wheel',e=>{e.preventDefault();zoomAt(k,e.deltaY<0?1.25:.8,e)},{passive:false});
+ c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);const p=toImg(v,e);let hit=-1;
+  P.forEach((q,i)=>{const t=k==='L'?q.l:q.r;if(t&&Math.hypot((t[0]-p[0])*v.s,(t[1]-p[1])*v.s)<12)hit=i});
+  drag={k,sx:e.clientX,sy:e.clientY,x0:v.x,y0:v.y,hit,moved:false}});
+ c.addEventListener('pointermove',e=>{const p=toImg(v,e);hover={k,p};
+  if(drag&&drag.k===k){const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.hypot(dx,dy)>4)drag.moved=true;
+   if(drag.moved){if(drag.hit>=0){P[drag.hit][k==='L'?'l':'r']=p}else{v.x=drag.x0+dx;v.y=drag.y0+dy}}}
+  drawAll()});
+ c.addEventListener('pointerup',e=>{if(!drag)return;const p=toImg(v,e);
+  if(!drag.moved&&drag.hit<0)place(k,p);else if(drag.hit>=0)changed();drag=null;drawAll()});
+ c.addEventListener('pointerleave',()=>{hover=null;drawAll()})}
+function zoomAt(k,f,e){const v=V[k],r=v.c.getBoundingClientRect();const mx=e?e.clientX-r.left:r.width/2,my=e?e.clientY-r.top:r.height/2;const ns=Math.min(8,Math.max(.03,v.s*f));v.x=mx-(mx-v.x)*ns/v.s;v.y=my-(my-v.y)*ns/v.s;v.s=ns;drawAll()}
+function place(k,p){const key=k==='L'?'l':'r',last=P[P.length-1];
+ if(last&&!last[key]&&(last.l||last.r))last[key]=p;else P.push({l:k==='L'?p:null,r:k==='R'?p:null});
+ // zum erwarteten Partner schwenken
+ const cur=P[P.length-1];if(H&&!(cur.l&&cur.r)){const o=k==='L'?'R':'L',v=V[o],q=k==='L'?ap(H,p):ap(Hi,p),r=v.c.getBoundingClientRect();v.x=r.width/2-q[0]*v.s;v.y=r.height/2-q[1]*v.s}
+ changed()}
+function changed(){save();const full=P.filter(p=>p.l&&p.r);H=fit(full);Hi=H?inv3(H):null;list();drawAll()}
+function list(){const full=P.filter(p=>p.l&&p.r);let rms=0,n=0;
+ document.getElementById('list').innerHTML=P.map((p,i)=>{let s='';if(!(p.l&&p.r))s=' <span class="mute">wartet auf '+(p.l?'rechts':'links')+'</span>';
+  else if(H&&full.length>=5){// Abweichung ohne dieses Paar (Kreuzprobe)
+   const others=full.filter(q=>q!==p),Hx=fit(others);if(Hx){const q=ap(Hx,p.l),e=Math.hypot(q[0]-p.r[0],q[1]-p.r[1]);rms+=e*e;n++;s=` <span class="${e<8?'good':e<20?'':'badv'}">${e.toFixed(1)} m</span>`}}
+  return`<li>${s||' gesetzt'} <button type="button" data-del="${i}" aria-label="Paar ${i+1} löschen">löschen</button></li>`}).join('');
+ const st=document.getElementById('status');
+ if(full.length<4)st.innerHTML=`<b>${full.length} von mindestens 4 Paaren.</b> Danach hilft die Seite beim Finden.`;
+ else if(full.length<12)st.innerHTML=`<b>${full.length} Paare.</b> ${n?'Mittlere Abweichung (Kreuzprobe) '+Math.sqrt(rms/n).toFixed(1)+' m. ':''}Noch ${12-full.length} weitere, gern am Rand.`;
+ else st.innerHTML=`<b class="good">${full.length} Paare – das reicht.</b> Mittlere Abweichung ${n?Math.sqrt(rms/n).toFixed(1):'–'} m. Jetzt „Kopieren“ und in den Chat einfügen.`;
+ document.getElementById('out').value=JSON.stringify({bild:'1953_22_7_9_pan',links:'Rohbildpixel (Spalte, Zeile)',rechts:'EPSG:25833 (Ost, Nord)',paare:full.map(p=>{const a=RAW(...p.l),b=UTM(...p.r);return[+a[0].toFixed(1),+a[1].toFixed(1),+b[0].toFixed(1),+b[1].toFixed(1)]})})}
+document.getElementById('list').onclick=e=>{const b=e.target.closest('[data-del]');if(b){P.splice(+b.dataset.del,1);changed()}};
+document.getElementById('undo').onclick=()=>{const l=P[P.length-1];if(!l)return;if(l.l&&l.r)l.r=null;else P.pop();changed()};
+document.getElementById('clear').onclick=()=>{if(confirm('Alle Passpunkte löschen?')){P=[];changed()}};
+document.getElementById('copy').onclick=async()=>{const t=document.getElementById('out');try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand('copy')}document.getElementById('copy').textContent='Kopiert ✓';setTimeout(()=>document.getElementById('copy').textContent='Kopieren',1500)};
+document.getElementById('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([document.getElementById('out').value],{type:'application/json'}));a.download='passpunkte_1953.json';a.click()};
+document.getElementById('refSel').onchange=e=>{V.R.img.src=e.target.value;document.getElementById('labR').textContent=e.target.selectedOptions[0].textContent+', lagerichtig'};
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>zoomAt(b.dataset.z[0],b.dataset.z[1]==='+'?1.5:.67));
+function fitView(k){const v=V[k],r=v.c.getBoundingClientRect();if(!v.img.width)return;v.s=Math.min(r.width/v.img.width,r.height/v.img.height);v.x=(r.width-v.img.width*v.s)/2;v.y=(r.height-v.img.height*v.s)/2}
+let loaded=0;for(const k of['L','R']){V[k].img.onload=()=>{if(!V[k].ready){V[k].ready=1;fitView(k);if(++loaded===2)changed()}drawAll()};bind(k)}
+V.L.img.src='lb1953_7_9.jpg';V.R.img.src='../lb_2025.jpg';
+addEventListener('resize',()=>{sizeC(V.L);sizeC(V.R);drawAll()});sizeC(V.L);sizeC(V.R);
+window.PP={get P(){return P},get H(){return H},place,changed};
+</script>
+</body>
+</html>

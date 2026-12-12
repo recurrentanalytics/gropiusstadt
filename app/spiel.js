@@ -27,10 +27,10 @@ const START_MONEY=60e6,DAY_MS=[0,220,90,35];
 // ---------- Zustand ----------
 let S;
 function fresh(){return{road:new Uint8Array(N),zone:new Uint8Array(N),metro:new Uint8Array(N),bld:new Int32Array(N),
- B:[],money:START_MONEY,day:0,tax:10,log:[],hist:[],flags:{},nextId:1}}
+ B:[],segs:[],money:START_MONEY,day:0,tax:10,log:[],hist:[],flags:{},nextId:1,sc:'frei',ms:0,ev:null,over:null}}
 const blocked=new Uint8Array(N); // 1 Bestand 1959, 2 jenseits der Landesgrenze
 const conn=new Uint8Array(N),mconn=new Uint8Array(N),cov={schule:new Uint8Array(N),kita:new Uint8Array(N),park:new Uint8Array(N),heiz:new Uint8Array(N),feuer:new Uint8Array(N),bahnhof:new Uint8Array(N),laden:new Uint8Array(N)};
-const traffic=new Float32Array(N),hmap=new Float32Array(N),noise=new Uint8Array(N);
+const traffic=new Float32Array(N),hmap=new Float32Array(N),noise=new Uint8Array(N),cellTan=new Float32Array(N);
 let speed=1,tool=null,view='normal',sel=null,dirty={roads:1,blds:1,zones:1,cov:1,conn:1},stat={};
 const idx=(i,j)=>j*GW+i,inG=(i,j)=>i>=0&&j>=0&&i<GW&&j<GH;
 // ---------- Geometrie: Raster <-> Karte ----------
@@ -69,15 +69,29 @@ function lineCells(a,b){// gerade oder als L (zuerst längere Achse)
  const si=Math.sign(i1-i0),sj=Math.sign(j1-j0);let i=i0,j=j0;out.push([i,j]);
  if(horizFirst){while(i!==i1){i+=si;out.push([i,j])}while(j!==j1){j+=sj;out.push([i,j])}}else{while(j!==j1){j+=sj;out.push([i,j])}while(i!==i1){i+=si;out.push([i,j])}}
  return out}
+// Straßen sind Linienzüge in Feldeinheiten (Mittelpunkt eines Feldes = i+.5). Das Raster S.road wird daraus berechnet.
+function densify(P,step){const o=[P[0]];for(let n=1;n<P.length;n++){const a=P[n-1],b=P[n],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L/step));for(let t=1;t<=m;t++)o.push([a[0]+(b[0]-a[0])*t/m,a[1]+(b[1]-a[1])*t/m])}return o}
+function segPoints(a,b,c){const A=[a[0]+.5,a[1]+.5],B=[b[0]+.5,b[1]+.5];if(!c)return densify([A,B],.5);
+ const C=[c[0]+.5,c[1]+.5],L=Math.hypot(C[0]-A[0],C[1]-A[1])+Math.hypot(B[0]-C[0],B[1]-C[1]),m=Math.max(2,Math.ceil(L/.5)),o=[];
+ for(let t=0;t<=m;t++){const u=t/m,v=1-u;o.push([v*v*A[0]+2*v*u*C[0]+u*u*B[0],v*v*A[1]+2*v*u*C[1]+u*u*B[1]])}return o}
+function rasterSeg(P,f){// ruft f(i,j,winkel) für jedes Feld entlang des Linienzugs, 4-zusammenhängend
+ let pi=null,pj=null;const D=densify(P,.2);if(P.length===1){f(Math.floor(P[0][0]),Math.floor(P[0][1]),0);return}
+ for(let n=0;n<D.length;n++){const i=Math.floor(D[n][0]),j=Math.floor(D[n][1]);if(i===pi&&j===pj)continue;
+  const a=D[Math.max(0,n-1)],b=D[Math.min(D.length-1,n+1)],ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+  if(pi!==null&&i!==pi&&j!==pj)f(i,pj,ang);f(i,j,ang);pi=i;pj=j}}
+function rebuildRoad(){S.road.fill(0);for(const sg of S.segs)rasterSeg(sg.p,(i,j,a)=>{if(!inG(i,j))return;const k=idx(i,j);if(S.road[k]<sg.v)S.road[k]=sg.v;cellTan[k]=a});dirty.roads=dirty.conn=dirty.zones=1}
+function splitSeg(P,bad){// teilt einen Linienzug dort, wo bad(i,j) gilt
+ const out=[];let cur=[];for(const q of P){const i=Math.floor(q[0]),j=Math.floor(q[1]);if(bad(i,j)){if(cur.length>1)out.push(cur);cur=[]}else cur.push(q)}if(cur.length>1)out.push(cur);return out}
 function rectCells(a,b){const out=[];for(let j=Math.min(a[1],b[1]);j<=Math.max(a[1],b[1]);j++)for(let i=Math.min(a[0],b[0]);i<=Math.max(a[0],b[0]);i++)out.push([i,j]);return out}
-function planFor(t,a,b){// liefert {cells:[[i,j,ok]], cost, label}
+function roadBad(i,j){if(!inG(i,j))return true;const k=idx(i,j);return!!(blocked[k]||(S.bld[k]&&isServ(S.bld[k])))}
+function planFor(t,a,b,c){// liefert {cells:[[i,j,ok]], cost, ok}
  if(!t)return null;let cells=[],cost=0;
- if(t.k==='road'||t.k==='metro'){for(const[i,j]of lineCells(a,b)){if(!inG(i,j))continue;const k=idx(i,j);let ok;
-   if(t.k==='road'){ok=!blocked[k]&&S.road[k]!==t.v&&!(S.bld[k]&&isServ(S.bld[k]));if(ok)cost+=ROAD[t.v].k}else{ok=!S.metro[k]&&blocked[k]!==2;if(ok)cost+=METRO_K}
-   cells.push([i,j,ok])}}
+ if(t.k==='road'){const P=segPoints(a,b,c),seen=new Set();rasterSeg(P,(i,j)=>{const k=idx(i,j);if(seen.has(k)||!inG(i,j))return;seen.add(k);const ok=!roadBad(i,j);if(ok&&S.road[k]<t.v)cost+=ROAD[t.v].k*costF();cells.push([i,j,ok])});
+  return{cells,cost,ok:cells.some(x=>x[2]),segs:splitSeg(P,roadBad)}}
+ if(t.k==='metro'){for(const[i,j]of lineCells(a,b)){if(!inG(i,j))continue;const k=idx(i,j);const ok=!S.metro[k]&&blocked[k]!==2;if(ok)cost+=METRO_K*costF();cells.push([i,j,ok])}}
  else if(t.k==='zone'){for(const[i,j]of rectCells(a,b)){if(!inG(i,j))continue;const k=idx(i,j);const ok=t.v?(!blocked[k]&&!S.road[k]&&!(S.bld[k]&&isServ(S.bld[k]))&&nearRoad(i,j,4)):!!S.zone[k];cells.push([i,j,ok])}}
  else if(t.k==='bull'){for(const[i,j]of rectCells(a,b)){if(!inG(i,j))continue;const k=idx(i,j);cells.push([i,j,!!(S.road[k]||S.bld[k]||S.metro[k])])}}
- else if(t.k==='serv'){const s=SERV[t.v],o=fitServ(s,b);cells=o.cells;cost=s.k}
+ else if(t.k==='serv'){const s=SERV[t.v],o=fitServ(s,b);cells=o.cells;cost=s.k*costF()}
  return{cells,cost,ok:cells.some(c=>c[2])}}
 function isServ(id){const b=S.B.find(x=>x.id===id);return b&&b.s}
 function nearRoad(i,j,r){for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){if(Math.abs(di)+Math.abs(dj)>r)continue;const ii=i+di,jj=j+dj;if(inG(ii,jj)&&S.road[idx(ii,jj)])return true}return false}
@@ -89,16 +103,18 @@ function fitServ0(s,c){const rotd=tool&&tool.rot;const w=rotd?s.d:s.w,d=rotd?s.w
  for(let j=j0-1;j<=j0+d;j++)for(let i=i0-1;i<=i0+w;i++){if((i<i0||i>=i0+w)!==(j<j0||j>=j0+d)||(i<i0||i>=i0+w)&&(j<j0||j>=j0+d))if(inG(i,j)&&S.road[idx(i,j)])road=true}
  if(s.metro){let m=false;for(const[i,j]of cells)if(S.metro[idx(i,j)])m=true;if(!m)ok=false}
  if(!road)ok=false;cells.forEach(c=>c[2]=c[2]&&ok);return{cells,i0,j0,w,d,ok,road}}
-function apply(t,a,b){const p=planFor(t,a,b);if(!p||!p.ok){if(t.k==='serv')toast(SERV[t.v].metro?'U-Bahnhof braucht einen U-Bahn-Tunnel darunter und eine Straße daneben.':'Braucht freie Fläche und eine Straße am Rand.');return}
+function apply(t,a,b,c){if(!t||!unlocked(t.id)){toast('Noch nicht freigeschaltet.');return}const p=planFor(t,a,b,c);if(!p||!p.ok){if(t.k==='serv')toast(SERV[t.v].metro?'U-Bahnhof braucht einen U-Bahn-Tunnel darunter und eine Straße daneben.':'Braucht freie Fläche und eine Straße am Rand.');return}
  if(p.cost&&!pay(p.cost))return;
- if(t.k==='road'){for(const[i,j,ok]of p.cells)if(ok){const k=idx(i,j);clearCell(k);S.zone[k]=0;S.road[k]=t.v}dirty.roads=dirty.conn=dirty.zones=1}
+ if(t.k==='road'){for(const[i,j,ok]of p.cells)if(ok){const k=idx(i,j);clearCell(k);S.zone[k]=0}for(const P of p.segs)S.segs.push({v:t.v,p:P});rebuildRoad()}
  else if(t.k==='metro'){for(const[i,j,ok]of p.cells)if(ok)S.metro[idx(i,j)]=1;dirty.roads=dirty.conn=1}
  else if(t.k==='zone'){for(const[i,j,ok]of p.cells)if(ok){const k=idx(i,j);if(S.zone[k]!==t.v){if(S.bld[k]&&!isServ(S.bld[k]))clearCell(k);S.zone[k]=t.v}}dirty.zones=1}
- else if(t.k==='bull'){let refund=0;for(const[i,j,ok]of p.cells)if(ok){const k=idx(i,j);if(S.bld[k])clearCell(k);if(S.road[k]){refund+=ROAD[S.road[k]].k*.25;S.road[k]=0}if(t.metro&&S.metro[k]){S.metro[k]=0}}S.money+=refund;dirty.roads=dirty.conn=dirty.zones=dirty.blds=1}
+ else if(t.k==='bull'){let refund=0;const rm=new Set();for(const[i,j,ok]of p.cells)if(ok){const k=idx(i,j);if(S.bld[k])clearCell(k);if(S.road[k]){refund+=ROAD[S.road[k]].k*.25;rm.add(k)}if(t.metro&&S.metro[k]){S.metro[k]=0}}
+  if(rm.size){const bad=(i,j)=>inG(i,j)&&rm.has(idx(i,j));S.segs=S.segs.flatMap(sg=>sg.p.length===1?(bad(Math.floor(sg.p[0][0]),Math.floor(sg.p[0][1]))?[]:[sg]):splitSeg(sg.p,bad).map(P=>({v:sg.v,p:P})));rebuildRoad()}
+  S.money+=refund;dirty.roads=dirty.conn=dirty.zones=dirty.blds=1}
  else if(t.k==='serv'){const s=SERV[t.v],o=fitServ(s,b);for(const[i,j]of o.cells){const k=idx(i,j);clearCell(k);S.zone[k]=0}
-  addB({s:t.v,i:o.i0,j:o.j0,w:o.w,h:o.d,ax:o.w>=o.d?0:1});note(`${s.n} gebaut (${money(s.k)}).`)}
+  addB({s:t.v,i:o.i0,j:o.j0,w:o.w,h:o.d,ax:o.w>=o.d?0:1,bt:30});note(`${s.n} wird gebaut (${money(p.cost)}).`)}
  sound()}
-function addB(b){b.id=S.nextId++;b.age=0;b.occ=b.occ||0;b.lvl=b.lvl||0;b.happy=50;b.bad=0;S.B.push(b);for(const k of cellsOf(b))S.bld[k]=b.id;dirty.blds=dirty.cov=dirty.zones=1;return b}
+function addB(b){b.id=S.nextId++;b.age=0;b.bt=b.bt||0;b.occ=b.occ||0;b.lvl=b.lvl||0;b.happy=50;b.bad=0;S.B.push(b);for(const k of cellsOf(b))S.bld[k]=b.id;dirty.blds=dirty.cov=dirty.zones=1;return b}
 // ---------- Wachstum ----------
 function demand(){const pop=stat.pop||0,work=pop*.5,jobsL=stat.jobsShop||0,jobsO=stat.jobsOffice||0,tax=S.tax;
  const tf=1-(tax-10)*.08;
@@ -106,17 +122,20 @@ function demand(){const pop=stat.pop||0,work=pop*.5,jobsL=stat.jobsShop||0,jobsO
  const R=Math.max(-1,Math.min(1,(.85-pop/90000)*tf+ (stat.unhappy>.3?-.4:0)));
  const C=Math.max(-1,Math.min(1,((pop*.07-jobsL)/Math.max(60,pop*.07))*tf));
  const O=Math.max(-1,Math.min(1,((work*.18-jobsO)/Math.max(80,work*.18))*tf));
- return{1:R,2:R,3:C,4:O}}
+ const e=S.ev&&S.ev.id;return{1:Math.min(1,R+(e==='zuzug'?.35:0)),2:Math.min(1,R+(e==='zuzug'?.35:0)),3:C,4:Math.min(1,O+(e==='konjunktur'?.35:0))}}
 let cand=[];
 function rebuildCand(){cand=[];for(let k=0;k<N;k++)if(S.zone[k]&&!S.bld[k]&&!blocked[k])cand.push(k)}
 function roadSide(i,j){// Richtung zur angrenzenden, angebundenen Straße
  for(const[di,dj,ax]of[[0,-1,0],[0,1,0],[-1,0,1],[1,0,1]]){const ii=i+di,jj=j+dj;if(inG(ii,jj)&&S.road[idx(ii,jj)]&&conn[idx(ii,jj)])return{di,dj,ax}}return null}
-function tryGrow(D){if(!cand.length)return;for(let n=0;n<14;n++){const k=cand[(Math.random()*cand.length)|0];if(S.bld[k]||!S.zone[k])continue;const z=S.zone[k];if(D[z]<=0||Math.random()>D[z]+.05)continue;
+function tryGrow(D){if(!cand.length)return;const nt=Math.round(14*growthF());for(let n=0;n<nt;n++){const k=cand[(Math.random()*cand.length)|0];if(S.bld[k]||!S.zone[k])continue;const z=S.zone[k];if(D[z]<=0||Math.random()>D[z]+.05)continue;
   const i=k%GW,j=(k/GW)|0,rs=roadSide(i,j);if(!rs)continue;const f=FORM[z][0];
   // Grundstück entlang der Straße (lw) und von ihr weg (ld)
   let i0,j0,w,h;if(rs.ax===0){w=f.lw;h=f.ld;i0=i;j0=rs.dj<0?j:j-h+1}else{w=f.ld;h=f.lw;j0=j;i0=rs.di<0?i:i-w+1}
   let ok=true;for(let jj=j0;jj<j0+h&&ok;jj++)for(let ii=i0;ii<i0+w;ii++){const kk=inG(ii,jj)?idx(ii,jj):-1;if(kk<0||S.zone[kk]!==z||S.bld[kk]||blocked[kk]||S.road[kk]){ok=false;break}}
-  if(!ok)continue;addB({z,i:i0,j:j0,w,h,ax:rs.ax,side:rs});if(!S.flags['z'+z]){S.flags['z'+z]=1;note(z<=2?'Die ersten Bewohner ziehen ein.':z===3?'Der erste Laden öffnet.':'Das erste Bürohaus ist bezogen.')}}}
+  if(!ok)continue;addB({z,i:i0,j:j0,w,h,ax:rs.ax,side:rs,ang:lotAngle(i+rs.di,j+rs.dj,rs.ax),bt:z===2?45:20});if(!S.flags['z'+z]){S.flags['z'+z]=1;note(z<=2?'Die ersten Bewohner ziehen ein.':z===3?'Der erste Laden öffnet.':'Das erste Bürohaus ist bezogen.')}}}
+function lotAngle(i,j,ax){// Drehung des Gebäudes nach der Richtung der angrenzenden Straße, kleine Winkel werden gerade gezogen
+ let a=cellTan[idx(i,j)]-(ax===1?Math.PI/2:0);while(a>Math.PI/2)a-=Math.PI;while(a<-Math.PI/2)a+=Math.PI;return Math.abs(a)<.21?0:a}
+function growthF(){return S.ev&&S.ev.id==='winter'?.4:1}
 // Kapazität eines Gebäudes
 function capOf(b){if(b.s){const s=SERV[b.s];return{res:0,jobs:Math.round(s.bw*s.bd*Math.max(1,s.g)/60)}}const f=FORM[b.z][b.lvl],fl=f.bw*f.bd*f.g;
  if(b.z<=2)return{res:Math.round(fl*.75/70*2.5),jobs:0};return{res:0,jobs:Math.round(fl/(b.z===3?45:25))}}
@@ -130,7 +149,7 @@ function connectivity(){conn.fill(0);const q=[];
 function bfs(q,mark,grid){while(q.length){const k=q.pop(),i=k%GW,j=(k/GW)|0;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const ii=i+a,jj=j+b;if(!inG(ii,jj))continue;const kk=idx(ii,jj);if(grid[kk]&&!mark[kk]){mark[kk]=1;q.push(kk)}}}}
 function coverage(){for(const c of Object.values(cov))c.fill(0);
  const stamp=(arr,b,r)=>{const ci=b.i+b.w/2,cj=b.j+b.h/2,R=r/CS;for(let j=Math.max(0,Math.floor(cj-R));j<Math.min(GH,Math.ceil(cj+R));j++)for(let i=Math.max(0,Math.floor(ci-R));i<Math.min(GW,Math.ceil(ci+R));i++){const d=Math.hypot(i+.5-ci,j+.5-cj)/R;if(d<1){const v=Math.round(255*(1-d*d*.6));const k=idx(i,j);if(v>arr[k])arr[k]=v}}};
- for(const b of S.B){if(b.s){const s=SERV[b.s];if(b.s==='bahnhof'&&!stationLive(b))continue;stamp(cov[b.s],b,s.r)}else if(b.z===3&&b.occ>0)stamp(cov.laden,b,500)}
+ for(const b of S.B){if(b.s){const s=SERV[b.s];if(b.bt>0||b.s==='bahnhof'&&!stationLive(b)||b.s==='heiz'&&S.ev&&S.ev.id==='heiz')continue;stamp(cov[b.s],b,s.r)}else if(b.z===3&&b.occ>0)stamp(cov.laden,b,500)}
  noise.fill(0);for(let k=0;k<N;k++)if(S.road[k]===2){const i=k%GW,j=(k/GW)|0;for(let dj=-3;dj<=3;dj++)for(let di=-3;di<=3;di++){const ii=i+di,jj=j+dj;if(inG(ii,jj)){const v=255-Math.max(Math.abs(di),Math.abs(dj))*70;const kk=idx(ii,jj);if(v>noise[kk])noise[kk]=v}}}}
 function stationLive(b){for(const k of cellsOf(b))if(mconn[k])return true;return false}
 function heights(){hmap.fill(0);for(const b of S.B){const h=bHeight(b);for(const k of cellsOf(b))hmap[k]=h}}
@@ -149,18 +168,19 @@ function roadOK(b){for(let j=b.j-1;j<=b.j+b.h;j++)for(let i=b.i-1;i<=b.i+b.w;i++
 // ---------- Monat ----------
 function month(){let pop=0,jobsShop=0,jobsOffice=0,cap=0,unh=0,resB=0,kids=0;
  const D=demand();heights();
+ let hsum=0,hw=0,shaded=0,resN=0,reach=0,parkR=0;
  for(const b of S.B){b.age++;const c=capOf(b);
-  if(!b.s){const f=factors(b);let h=50;for(const v of Object.values(f))h+=v;b.happy=Math.max(0,Math.min(100,Math.round(h)));
+  if(!b.s&&b.bt<=0){const f=factors(b);let h=50;for(const v of Object.values(f))h+=v;b.happy=Math.max(0,Math.min(100,Math.round(h)));
    const capN=c.res||c.jobs,z=b.z,dz=D[z];
    if(roadOK(b)){const tgt=b.happy<25?capN*.4:capN;const step=Math.max(1,Math.round(capN*.18*(dz>0?1:.3)));b.occ=b.occ<tgt?Math.min(tgt,b.occ+step):Math.max(Math.round(tgt),b.occ-step)}else b.occ=Math.max(0,b.occ-Math.ceil(capN*.2));
    // Aufstieg
    const need=[0,58,72][b.lvl+1];if(b.lvl<2&&b.age>(b.lvl+1)*10&&b.happy>=need&&b.occ>=capN*.9&&Math.random()<.08&&(b.z!==2||b.lvl<1||cov.bahnhof[idx(b.i,b.j)]>0||b.lvl===0)){b.lvl++;dirty.blds=1;if(b.z===2&&b.lvl===2&&!S.flags.punkt){S.flags.punkt=1;note('Das erste Punkthochhaus steht.')}}
    b.bad=b.happy<18?b.bad+1:0;if(b.bad>8){note(`${FORM[b.z][b.lvl].n} verlassen: zu unzufrieden.`);b.occ=0;b.bad=0;if(b.lvl>0){b.lvl--;dirty.blds=1}}
-   if(c.res){pop+=b.occ;cap+=capN;resB+=b.occ;if(b.happy<35)unh+=b.occ}else if(b.z===3)jobsShop+=b.occ;else jobsOffice+=b.occ}}
+   if(c.res){pop+=b.occ;cap+=capN;resB+=b.occ;if(b.happy<35)unh+=b.occ;hsum+=b.happy*b.occ;hw+=b.occ;resN++;if(shade(b)>.3)shaded++;const k=idx(b.i,b.j);if(cov.schule[k]&&cov.laden[k]&&cov.bahnhof[k])reach+=b.occ;if(cov.park[k])parkR+=b.occ}else if(b.z===3)jobsShop+=b.occ;else jobsOffice+=b.occ}}
  kids=pop*.17;
  // Schulplätze
  const seats=S.B.filter(b=>b.s==='schule').length*SERV.schule.cap;
- stat={pop,jobsShop,jobsOffice,cap,unhappy:pop?unh/pop:0,seats,kids:Math.round(kids)};
+ stat={pop,jobsShop,jobsOffice,cap,unhappy:pop?unh/pop:0,seats,kids:Math.round(kids),happy:hw?hsum/hw:0,shaded:resN?shaded/resN:0,reach:pop?reach/pop:0,parks:pop?parkR/pop:0};
  // Haushalt
  const tf=S.tax/10,inc={Einkommensteuer:pop*TAXBASE.res*tf,Gewerbesteuer:(jobsShop*TAXBASE.shop+jobsOffice*TAXBASE.office)*tf};
  const roads=S.road.reduce((a,v)=>a+(v?ROAD[v].u:0),0),metro=S.metro.reduce((a,v)=>a+v,0)*METRO_U;
@@ -172,10 +192,12 @@ function month(){let pop=0,jobsShop=0,jobsOffice=0,cap=0,unh=0,resB=0,kids=0;
  if(S.money<0&&!S.flags.debt){S.flags.debt=1;note('Die Kasse ist im Minus. Zinsen fallen an.')}
  if(stat.kids>seats*1.05&&pop>3000&&!S.flags.school){S.flags.school=1;note('Es fehlen Schulplätze.')}
  for(let k=0;k<N;k++)traffic[k]*=.55;
+ milestones();events();goals();
  dirty.blds=1;save();ui()}
 // ---------- Verkehr ----------
 const MAXC=500,cars=[];
-function spawnTrips(){const pop=stat.pop||0;if(pop<50)return;const n=Math.min(4,1+pop/6000);
+function spawnTrips(){const pop=stat.pop||0;if(pop<50||cars.length>pop/6)return;// etwa ein Auto auf sechs Bewohner unterwegs (Spielwert)
+const n=Math.min(4,1+pop/6000);
  for(let t=0;t<n&&cars.length<MAXC;t++){const homes=S.B.filter(b=>!b.s&&b.z<=2&&b.occ>0);if(!homes.length)return;const h=homes[(Math.random()*homes.length)|0];
   const s=edgeCell(h);if(s<0)continue;let target=-1;
   if(Math.random()<.45){const jobs=S.B.filter(b=>!b.s&&b.z>=3&&b.occ>0);if(jobs.length)target=edgeCell(jobs[(Math.random()*jobs.length)|0])}
@@ -201,30 +223,48 @@ function initScene(){scene=new T3.Scene();cam=new T3.Camera();grp=new T3.Group()
  shPlane=new T3.Mesh(new T3.PlaneGeometry(GW*CS,GH*CS),new T3.ShadowMaterial({opacity:.45}));shPlane.position.set(GW*CS/2,GH*CS/2,.05);shPlane.receiveShadow=true;grp.add(shPlane);
  zData=new Uint8Array(N*4);zTex=new T3.DataTexture(zData,GW,GH,T3.RGBAFormat);zTex.magFilter=T3.NearestFilter;zTex.minFilter=T3.LinearFilter;zTex.needsUpdate=true;
  zPlane=new T3.Mesh(new T3.PlaneGeometry(GW*CS,GH*CS),new T3.MeshBasicMaterial({map:zTex,transparent:true,depthWrite:false}));zPlane.position.set(GW*CS/2,GH*CS/2,.12);grp.add(zPlane);
- const rg=new T3.BoxGeometry(CS,CS,.3);rg.translate(CS/2,CS/2,.15);mRoad=new T3.InstancedMesh(rg,new T3.MeshLambertMaterial({color:0xffffff}),N/3|0);mRoad.count=0;mRoad.receiveShadow=true;grp.add(mRoad);
- const mg=new T3.BoxGeometry(CS*.5,CS*.5,.4);mg.translate(CS/2,CS/2,.6);mMetro=new T3.InstancedMesh(mg,new T3.MeshBasicMaterial({color:0x2f6fd6,transparent:true,opacity:.85,depthTest:false}),N/4|0);mMetro.count=0;mMetro.renderOrder=5;grp.add(mMetro);
+  const mg=new T3.BoxGeometry(CS*.5,CS*.5,.4);mg.translate(CS/2,CS/2,.6);mMetro=new T3.InstancedMesh(mg,new T3.MeshBasicMaterial({color:0x2f6fd6,transparent:true,opacity:.85,depthTest:false}),N/4|0);mMetro.count=0;mMetro.renderOrder=5;grp.add(mMetro);
  mBld=new T3.InstancedMesh(box,new T3.MeshLambertMaterial({color:0xffffff}),14000);mBld.count=0;mBld.castShadow=true;mBld.receiveShadow=true;grp.add(mBld);
  const cg=new T3.BoxGeometry(4.4,2,1.5);cg.translate(0,0,.95);mCar=new T3.InstancedMesh(cg,new T3.MeshLambertMaterial({color:0xffffff}),MAXC);mCar.count=0;grp.add(mCar);
  const pg=new T3.BoxGeometry(CS,CS,.5);pg.translate(CS/2,CS/2,.5);mPrev=new T3.InstancedMesh(pg,new T3.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.55,depthTest:false}),4000);mPrev.count=0;mPrev.renderOrder=6;grp.add(mPrev);
- for(const m of[mRoad,mBld,mCar,mPrev,mMetro]){m.frustumCulled=false;m.instanceColor=new T3.InstancedBufferAttribute(new Float32Array(m.count===undefined?0:m.instanceMatrix.count*3),3)}
+ for(const m of[mBld,mCar,mPrev,mMetro]){m.frustumCulled=false;m.instanceColor=new T3.InstancedBufferAttribute(new Float32Array(m.count===undefined?0:m.instanceMatrix.count*3),3)}
  const o=maplibregl.MercatorCoordinate.fromLngLat(origin,0);MT=new T3.Matrix4().makeTranslation(o.x,o.y,0).scale(new T3.Vector3(1/MS,-1/MS,1/MS));
  map.addLayer({id:'spiel',type:'custom',renderingMode:'3d',onAdd(m,gl){R3=new T3.WebGLRenderer({canvas:m.getCanvas(),context:gl,antialias:true});R3.autoClear=false;R3.shadowMap.enabled=true;R3.shadowMap.type=T3.PCFSoftShadowMap},
   render(gl,matrix){const p=new T3.Matrix4().fromArray(matrix).multiply(MT);cam.projectionMatrix.copy(p);cam.projectionMatrixInverse.copy(p).invert();R3.resetState();R3.render(scene,cam);R3.resetState()}})}
 const M4=new T3.Matrix4(),Q=new T3.Quaternion(),V=new T3.Vector3(),SC=new T3.Vector3(),Cc=new T3.Color(),Z=new T3.Vector3(0,0,1);
-function drawRoads(){let n=0;for(let k=0;k<N;k++){const v=S.road[k];if(!v)continue;const i=k%GW,j=(k/GW)|0;M4.makeTranslation(i*CS,j*CS,0);mRoad.setMatrixAt(n,M4);
-  let col=ROAD[v].col;if(view==='verkehr'){const r=Math.min(1,traffic[k]/(30*ROAD[v].cap));Cc.setRGB(.2+r*.8,.75-r*.55,.3-r*.1)}else{Cc.setHex(col);if(!conn[k])Cc.lerp(new T3.Color(0xb04040),.45)}
-  mRoad.setColorAt(n,Cc);n++}mRoad.count=n;mRoad.instanceMatrix.needsUpdate=true;mRoad.instanceColor.needsUpdate=true;
+const RW={1:7,2:11},RED=new T3.Color(0xb04040),roadMat=new T3.MeshLambertMaterial({vertexColors:true,side:T3.DoubleSide});let roadMesh=null;
+function drawRoads(){if(roadMesh){grp.remove(roadMesh);roadMesh.geometry.dispose()}
+ const pos=[],col=[],ix=[];let vi=0;const put=(x,y,z)=>{pos.push(x,y,z);col.push(Cc.r,Cc.g,Cc.b);return vi++};
+ const tint=(gx,gy,v,line)=>{const i=Math.floor(gx),j=Math.floor(gy),k=inG(i,j)?idx(i,j):-1;
+  if(line){Cc.setHex(0xd9d3c3);return}
+  if(view==='verkehr'&&k>=0&&S.road[k]){const r=Math.min(1,traffic[k]/(30*ROAD[S.road[k]].cap));Cc.setRGB(.2+r*.8,.75-r*.55,.3-r*.1);return}
+  Cc.setHex(ROAD[v].col);if(k>=0&&S.road[k]&&!conn[k])Cc.lerp(RED,.45)};
+ const disc=(x,y,r,z)=>{const c=put(x,y,z);for(let n=0;n<=12;n++){const a=n/12*Math.PI*2;put(x+Math.cos(a)*r,y+Math.sin(a)*r,z);if(n)ix.push(c,c+n,c+n+1)}};
+ const ribbon=(P,w,z,v,line)=>{for(let n=0;n<P.length;n++){const a=P[Math.max(0,n-1)],b=P[Math.min(P.length-1,n+1)];let tx=b[0]-a[0],ty=b[1]-a[1];const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;
+   tint(P[n][0],P[n][1],v,line);const x=P[n][0]*CS,y=P[n][1]*CS,L=put(x-ty*w,y+tx*w,z);put(x+ty*w,y-tx*w,z);if(n)ix.push(L-2,L-1,L,L-1,L+1,L)}};
+ for(const sg of S.segs){const P=sg.p,z=sg.v===2?.32:.24,w=RW[sg.v]/2;
+  if(P.length===1){tint(P[0][0],P[0][1],sg.v);const x=Math.floor(P[0][0])*CS,y=Math.floor(P[0][1])*CS,a=put(x,y,z);put(x+CS,y,z);put(x+CS,y+CS,z);put(x,y+CS,z);ix.push(a,a+1,a+2,a,a+2,a+3);continue}
+  ribbon(P,w,z,sg.v);for(const e of[P[0],P[P.length-1]]){tint(e[0],e[1],sg.v);disc(e[0]*CS,e[1]*CS,w,z)}
+  if(sg.v===2&&view!=='verkehr')ribbon(P,.25,z+.03,2,true)}
+ const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(pos,3));g.setAttribute('color',new T3.Float32BufferAttribute(col,3));g.setIndex(ix);g.computeVertexNormals();
+ roadMesh=new T3.Mesh(g,roadMat);roadMesh.receiveShadow=true;roadMesh.frustumCulled=false;grp.add(roadMesh);
  let m=0;for(let k=0;k<N;k++)if(S.metro[k]){const i=k%GW,j=(k/GW)|0;M4.makeTranslation(i*CS,j*CS,0);mMetro.setMatrixAt(m,M4);Cc.setHex(mconn[k]?0x2f6fd6:0x8a8fa0);mMetro.setColorAt(m,Cc);m++}
  mMetro.count=m;mMetro.instanceMatrix.needsUpdate=true;if(mMetro.instanceColor)mMetro.instanceColor.needsUpdate=true;mMetro.visible=view==='ubahn'||(tool&&(tool.k==='metro'||tool.v==='bahnhof'))}
 const BCOL={1:[0xc9714f,0xc4684a,0xb9654a],2:[0xebe6dc,0xe2ddd2,0xf2efe8],3:[0x9db8e6,0x8eaee0,0x7fa3db],4:[0xa9c9d6,0x96bccc,0x86b2c4]};
 function drawBlds(){let n=0;for(const b of S.B){const gx=(b.i+b.w/2)*CS,gy=(b.j+b.h/2)*CS;let w,d,h,col;
   if(b.s){const s=SERV[b.s];w=s.bw;d=s.bd;h=bHeight(b);col=s.col;if(b.ax===1)[w,d]=[d,w]}else{const f=FORM[b.z][b.lvl];w=f.bw;d=f.bd;h=bHeight(b);col=BCOL[b.z][b.lvl];
    if(b.ax===1)[w,d]=[d,w];}
-  // Grundstück voll nutzen? Großsiedlung: Gebäude zur Straße hin ausrichten
-  let ox=0,oy=0;if(!b.s&&b.side){const gap=b.ax===0?(b.h*CS-d)/2-3:(b.w*CS-w)/2-3;if(b.ax===0)oy=b.side.dj<0?-gap:gap;else ox=b.side.di<0?-gap:gap}
-  M4.compose(V.set(gx+ox,gy+oy,0),Q.identity(),SC.set(w,d,Math.max(.6,h)));mBld.setMatrixAt(n,M4);
+  // zur Straße hin rücken; schräge Straßen: Gebäude mitdrehen und so verkleinern, dass es aufs Grundstück passt
+  let ox=0,oy=0;const ang=b.ang||0;
+  if(ang){const c=Math.abs(Math.cos(ang)),s=Math.abs(Math.sin(ang)),W=b.w*CS-4,D=b.h*CS-4,f=Math.min(1,W/(w*c+d*s),D/(w*s+d*c));w*=f;d*=f}
+  else if(!b.s&&b.side){const gap=b.ax===0?(b.h*CS-d)/2-3:(b.w*CS-w)/2-3;if(b.ax===0)oy=b.side.dj<0?-gap:gap;else ox=b.side.di<0?-gap:gap}
+  const build=b.bt>0;if(build){h=Math.max(1.2,h*(.25+.6*(1-b.bt/(b.s?30:b.z===2?45:20))));col=0xbdb5a6}
+  M4.compose(V.set(gx+ox,gy+oy,0),Q.setFromAxisAngle(Z,ang),SC.set(w,d,Math.max(.6,h)));mBld.setMatrixAt(n,M4);
   Cc.setHex(col);if(view==='glueck'&&!b.s){const t=b.happy/100;Cc.setRGB(1-t*.8,.25+t*.6,.3)}else if(!b.s&&b.occ===0)Cc.multiplyScalar(.55);if(sel===b)Cc.setHex(0xff6a1a);
   mBld.setColorAt(n,Cc);n++;
+  if(build&&(b.s||b.z===2)&&n<13990){const ch=bHeight(b)+10;M4.compose(V.set(gx+w*.45,gy+d*.6,0),Q.identity(),SC.set(1.6,1.6,ch));mBld.setMatrixAt(n,M4);Cc.setHex(0x7d838e);mBld.setColorAt(n,Cc);n++;
+   M4.compose(V.set(gx+w*.45-8,gy+d*.6,ch-1.2),Q.identity(),SC.set(26,1.2,1.2));mBld.setMatrixAt(n,M4);mBld.setColorAt(n,Cc);n++}
+  if(build)continue;
   if(b.s==='heiz'){M4.compose(V.set(gx+w*.3,gy,0),Q.identity(),SC.set(4,4,42));mBld.setMatrixAt(n,M4);Cc.setHex(0x55585f);mBld.setColorAt(n,Cc);n++}
   if(b.s==='park'){for(let t=0;t<7;t++){const a=t*2.4+b.id,r=4+((t*37+b.id*13)%9);M4.compose(V.set(gx+Math.cos(a)*r,gy+Math.sin(a)*r,0),Q.identity(),SC.set(5,5,7+(t%3)*2));mBld.setMatrixAt(n,M4);Cc.setHex(0x2f6b33);mBld.setColorAt(n,Cc);n++}}}
  mBld.count=n;mBld.instanceMatrix.needsUpdate=true;mBld.instanceColor.needsUpdate=true}
@@ -237,8 +277,11 @@ function drawZones(){const show=view!=='normal'&&view!=='verkehr'&&view!=='gluec
   else if(S.zone[k]&&!S.bld[k]){[r,g,b]=ZONE[S.zone[k]].col;a=conn.length&&roadSideAny(k)?120:70}
   zData[p]=r;zData[p+1]=g;zData[p+2]=b;zData[p+3]=a}zTex.needsUpdate=true}
 function roadSideAny(k){const i=k%GW,j=(k/GW)|0;for(let d=-3;d<=3;d++){for(const[ii,jj]of[[i+d,j],[i,j+d]])if(inG(ii,jj)&&S.road[idx(ii,jj)]&&conn[idx(ii,jj)])return true}return false}
-function drawCars(){let n=0;for(const o of cars){if(o.k>=o.p.length-1)continue;const a=o.p[o.k],b=o.p[o.k+1];const ai=a%GW,aj=(a/GW)|0,bi=b%GW,bj=(b/GW)|0;
-  const x=(ai+(bi-ai)*o.t+.5)*CS,y=(aj+(bj-aj)*o.t+.5)*CS;const dx=bi-ai,dy=bj-aj;const ang=Math.atan2(dy,dx);const off=2.2;// rechts fahren
+const cxy=k=>[(k%GW+.5)*CS,(((k/GW)|0)+.5)*CS];
+function drawCars(){let n=0;for(const o of cars){if(o.k>=o.p.length-1)continue;const P=o.p,L=P.length-1,s=o.k+o.t+.5,j=Math.min(L,Math.floor(s)),u=s-j;
+  // quadratische Glättung: von der Mitte zwischen zwei Feldern über die Feldmitte zur nächsten Mitte
+  const c0=cxy(P[Math.max(0,j-1)]),c1=cxy(P[j]),c2=cxy(P[Math.min(L,j+1)]),A=[(c0[0]+c1[0])/2,(c0[1]+c1[1])/2],E=[(c1[0]+c2[0])/2,(c1[1]+c2[1])/2],v=1-u;
+  const x=v*v*A[0]+2*v*u*c1[0]+u*u*E[0],y=v*v*A[1]+2*v*u*c1[1]+u*u*E[1],dx=2*v*(c1[0]-A[0])+2*u*(E[0]-c1[0]),dy=2*v*(c1[1]-A[1])+2*u*(E[1]-c1[1]);const ang=Math.atan2(dy,dx);const off=2.2;// rechts fahren
   M4.compose(V.set(x+Math.sin(ang)*off,y-Math.cos(ang)*off,0),Q.setFromAxisAngle(Z,ang),SC.set(1,1,1));mCar.setMatrixAt(n,M4);Cc.setHex(o.col);mCar.setColorAt(n,Cc);n++}
  mCar.count=n;mCar.instanceMatrix.needsUpdate=true;if(mCar.instanceColor)mCar.instanceColor.needsUpdate=true}
 function drawPrev(p){if(!p){mPrev.count=0;return}let n=0;for(const[i,j,ok]of p.cells){if(n>=4000)break;M4.makeTranslation(i*CS,j*CS,0);mPrev.setMatrixAt(n,M4);Cc.setHex(ok?(tool.k==='bull'?0xff4040:0x5ad17a):0x999999);mPrev.setColorAt(n,Cc);n++}
@@ -248,10 +291,10 @@ function sunLight(){// Sonnenstand nach Tageszeit des Spiels (Tageslauf in 1 Spi
 // ---------- Eingabe ----------
 let drag=null,hover=null;
 function cellAt(e){const ll=map.unproject([e.point.x,e.point.y]);const l=toL(ll.lng,ll.lat),g=L2G(l[0],l[1]);return[Math.floor(g[0]/CS),Math.floor(g[1]/CS)]}
-function setTool(t){tool=t;drag=null;drawPrev(null);document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',t&&b.dataset.tool===t.id?'true':'false'));
+function setTool(t){if(t&&!unlocked(t.id)){toast('Noch nicht freigeschaltet: '+lockText(t.id));return}tool=t;drag=null;drawPrev(null);document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',t&&b.dataset.tool===t.id?'true':'false'));
  if(t){map.dragPan.disable();map.getCanvas().style.cursor='crosshair'}else{map.dragPan.enable();map.getCanvas().style.cursor=''}
  $('toolInfo').textContent=t?t.hint:'Mit der Maus verschieben, Mausrad zoomen, rechte Maustaste dreht.';drawRoads();map.triggerRepaint()}
-function onMove(e){const c=cellAt(e);hover=c;if(!tool){tip(c,e);return}const p=planFor(tool,drag?drag.a:c,c);drawPrev(p);
+function onMove(e){const c=cellAt(e);hover=c;if(!tool){tip(c,e);return}const p=tool.pend?planFor(tool,tool.pend.a,tool.pend.b,c):planFor(tool,drag?drag.a:c,c);drawPrev(p);
  const t=$('tip');if(p&&p.cost){t.hidden=false;t.style.left=e.point.x+16+'px';t.style.top=e.point.y+12+'px';t.textContent=money(p.cost)}else t.hidden=true;map.triggerRepaint()}
 function tip(c,e){const t=$('tip');if(!inG(c[0],c[1])){t.hidden=true;return}const k=idx(c[0],c[1]);let s='';
  if(blocked[k]===2)s='Jenseits der Landesgrenze (DDR). Hier endet West-Berlin.';else if(blocked[k]===1)s='Bestand 1959: Hier steht schon ein Haus.';
@@ -259,13 +302,17 @@ function tip(c,e){const t=$('tip');if(!inG(c[0],c[1])){t.hidden=true;return}cons
  else if(S.zone[k])s=ZONE[S.zone[k]].n+(roadSideAny(k)?'':' – keine angebundene Straße in der Nähe');
  if(!s){t.hidden=true;return}t.hidden=false;t.textContent=s;t.style.left=e.point.x+16+'px';t.style.top=e.point.y+12+'px'}
 function bind(){map.on('mousemove',onMove);map.on('mouseout',()=>{$('tip').hidden=true;drawPrev(null);map.triggerRepaint()});
- map.on('mousedown',e=>{if(!tool||e.originalEvent.button!==0)return;const c=cellAt(e);if(tool.k==='serv'){apply(tool,c,c);onMove(e);return}drag={a:c}});
- map.on('mouseup',e=>{if(!tool||!drag)return;const c=cellAt(e);apply(tool,drag.a,c);drag=null;onMove(e)});
+ map.on('mousedown',e=>{if(!tool||e.originalEvent.button!==0)return;const c=cellAt(e);if(tool.k==='serv'){apply(tool,c,c);onMove(e);return}if(tool.pend)return;drag={a:c}});
+ map.on('mouseup',e=>{if(!tool)return;const c=cellAt(e);
+  if(tool.pend){apply(tool,tool.pend.a,tool.pend.b,c);tool.pend=null;$('toolInfo').textContent=tool.hint;onMove(e);return}
+  if(!drag)return;if(tool.curve){if(c[0]!==drag.a[0]||c[1]!==drag.a[1]){tool.pend={a:drag.a,b:c};$('toolInfo').textContent='Jetzt die Maus bewegen, um die Straße zu biegen, und klicken. Esc bricht ab.'}drag=null;onMove(e);return}
+  apply(tool,drag.a,c);drag=null;onMove(e)});
  map.on('click',e=>{if(tool)return;const c=cellAt(e);if(!inG(c[0],c[1]))return;const id=S.bld[idx(c[0],c[1])];select(id?S.B.find(b=>b.id===id):null)});
  // Touch: Tippen = Anfang, zweites Tippen = Ende
- map.on('touchend',e=>{if(!tool)return;const c=cellAt(e);if(tool.k==='serv'){apply(tool,c,c);return}if(!drag){drag={a:c};drawPrev(planFor(tool,c,c));toast('Endpunkt antippen');}else{apply(tool,drag.a,c);drag=null;drawPrev(null)}map.triggerRepaint()});
+ map.on('touchend',e=>{if(!tool)return;const c=cellAt(e);if(tool.k==='serv'){apply(tool,c,c);return}
+  if(tool.pend){apply(tool,tool.pend.a,tool.pend.b,c);tool.pend=null;drawPrev(null)}else if(!drag){drag={a:c};drawPrev(planFor(tool,c,c));toast('Endpunkt antippen')}else if(tool.curve){tool.pend={a:drag.a,b:c};drag=null;toast('Biegepunkt antippen')}else{apply(tool,drag.a,c);drag=null;drawPrev(null)}map.triggerRepaint()});
  document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key;
-  if(k==='Escape'){setTool(null);select(null)}else if(k===' '){e.preventDefault();setSpeed(speed?0:1)}else if(k==='1'||k==='2'||k==='3')setSpeed(+k);
+  if(k==='Escape'){if(tool&&(tool.pend||drag)){tool.pend=null;drag=null;drawPrev(null);$('toolInfo').textContent=tool.hint;map.triggerRepaint()}else{setTool(null);select(null)}}else if(k===' '){e.preventDefault();setSpeed(speed?0:1)}else if(k==='1'||k==='2'||k==='3')setSpeed(+k);
   else if(k==='r'||k==='R'){if(tool&&tool.k==='serv'){tool.rot=!tool.rot;if(hover)drawPrev(planFor(tool,hover,hover));map.triggerRepaint()}}
   else if('wasd'.includes(k.toLowerCase())&&k.length===1){const v={w:[0,-120],s:[0,120],a:[-120,0],d:[120,0]}[k.toLowerCase()];map.panBy(v,{duration:150})}
   else if(k==='ArrowUp'||k==='ArrowDown'||k==='ArrowLeft'||k==='ArrowRight'){const v={ArrowUp:[0,-120],ArrowDown:[0,120],ArrowLeft:[-120,0],ArrowRight:[120,0]}[k];map.panBy(v,{duration:150})}
@@ -274,8 +321,10 @@ function bind(){map.on('mousemove',onMove);map.on('mouseout',()=>{$('tip').hidde
  document.addEventListener('keydown',e=>{if(e.key===' '&&tool)map.dragPan.enable()});document.addEventListener('keyup',e=>{if(e.key===' '&&tool)map.dragPan.disable()})}
 // ---------- Werkzeuge ----------
 const TOOLS=[
- {id:'road1',cat:'Straßen',k:'road',v:1,n:'Straße',d:'2 Spuren, 40.000 DM je 10 m',hint:'Ziehen: Straße bauen. Gerade oder als Ecke. Am Rand des Spielfelds schließt sie an das Berliner Netz an.'},
+ {id:'road1',cat:'Straßen',k:'road',v:1,n:'Straße',d:'gerade, jeder Winkel · 40.000 DM je 10 m',hint:'Ziehen: gerade Straße in jedem Winkel. Am Rand des Spielfelds schließt sie an das Berliner Netz an. Rot getönt heißt: noch nicht angeschlossen.'},
+ {id:'curve1',cat:'Straßen',k:'road',v:1,curve:1,n:'Straße, geschwungen',d:'ziehen, dann biegen',hint:'Ziehen von Anfang bis Ende, loslassen, dann die Maus bewegen, um die Straße zu biegen, und klicken.'},
  {id:'road2',cat:'Straßen',k:'road',v:2,n:'Hauptstraße',d:'mehr Durchfluss, laut',hint:'Ziehen: Hauptstraße. Trägt mehr Verkehr, ist aber laut für Wohnungen in der Nähe.'},
+ {id:'curve2',cat:'Straßen',k:'road',v:2,curve:1,n:'Hauptstraße, geschwungen',d:'ziehen, dann biegen',hint:'Ziehen, loslassen, biegen, klicken.'},
  {id:'z1',cat:'Zonen',k:'zone',v:1,n:'Wohnen: Häuser',d:'Einfamilien- bis Reihenhäuser',hint:'Fläche aufziehen. Ausweisen geht nur bis 40 m neben Straßen. Gebaut wird, wenn Nachfrage da ist.'},
  {id:'z2',cat:'Zonen',k:'zone',v:2,n:'Wohnen: Großsiedlung',d:'Zeile, Scheibe, Punkthochhaus',hint:'Großsiedlung: wächst von Zeilenbau über Hochhausscheibe zum Punkthochhaus. Braucht Fernwärme, für die höchste Stufe U-Bahn.'},
  {id:'z3',cat:'Zonen',k:'zone',v:3,n:'Läden',d:'Einkauf in der Nähe',hint:'Läden versorgen die Wohnungen im Umkreis von 500 m und brauchen Kundschaft.'},
@@ -290,14 +339,16 @@ const VIEWS=[['normal','Normal'],['glueck','Zufriedenheit'],['verkehr','Verkehr'
 function buildUI(){const cats=[...new Set(TOOLS.map(t=>t.cat))];
  $('cats').innerHTML=cats.map(c=>`<button type="button" data-cat="${c}" aria-pressed="false">${c}</button>`).join('');
  $('cats').onclick=e=>{const b=e.target.closest('[data-cat]');if(!b)return;const on=b.getAttribute('aria-pressed')!=='true';document.querySelectorAll('[data-cat]').forEach(x=>x.setAttribute('aria-pressed',x===b&&on));
-  $('tools').hidden=!on;$('tools').innerHTML=TOOLS.filter(t=>t.cat===b.dataset.cat).map(t=>`<button type="button" data-tool="${t.id}" aria-pressed="${tool&&tool.id===t.id}"><b>${t.n}</b><span>${t.d}</span></button>`).join('')};
+  $('tools').hidden=!on;renderTools(b.dataset.cat)};
  $('tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;const t=TOOLS.find(x=>x.id===b.dataset.tool);setTool(tool&&tool.id===t.id?null:Object.assign({},t))};
  $('views').innerHTML=VIEWS.map(([k,n])=>`<button type="button" data-view="${k}" aria-pressed="${k===view}">${n}</button>`).join('');
  $('views').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawZones();drawRoads();drawBlds();map.triggerRepaint()};
  $('speed').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setSpeed(+b.dataset.s)};
  $('tax').oninput=e=>{S.tax=+e.target.value;$('taxL').textContent=S.tax+' %';ui()};
- $('newGame').onclick=()=>{if(confirm('Neues Spiel beginnen? Der jetzige Stand geht verloren.')){S=fresh();cars.length=0;traffic.fill(0);dirty={roads:1,blds:1,zones:1,cov:1,conn:1};select(null);note('Neues Spiel. Januar 1960: Die Felder zwischen Britz, Buckow und Rudow warten.');save();ui()}};
- $('pTog').onclick=()=>document.body.classList.toggle('pc')}
+ $('newGame').onclick=()=>chooser(true);
+ $('pTog').onclick=()=>document.body.classList.toggle('pc');
+ $('goalChip').onclick=()=>{document.body.classList.toggle('pc',matchMedia('(max-width:900px)').matches);$('side').scrollTop=0}}
+function renderTools(cat){$('tools').innerHTML=TOOLS.filter(t=>t.cat===cat).map(t=>{const u=unlocked(t.id);return`<button type="button" data-tool="${t.id}" aria-pressed="${tool&&tool.id===t.id}"${u?'':' aria-disabled="true"'}><b>${t.n}</b><span>${u?t.d:lockText(t.id)}</span></button>`}).join('')}
 function setSpeed(s){speed=s;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===s))}
 const MON=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
 function dateOf(d){const m=Math.floor(d/30),y=1960+Math.floor(m/12);return{m:m%12,y,day:Math.floor(d%30)+1}}
@@ -308,7 +359,7 @@ function ui(){const dt=dateOf(S.day);$('date').textContent=`${MON[dt.m]} ${dt.y}
  const inc=stat.inc||{},out=stat.out||{};
  $('budget').innerHTML=Object.entries(inc).map(([k,v])=>`<span>${k}</span><b class="pos">+${money(v)}</b>`).join('')+Object.entries(out).map(([k,v])=>`<span>${k}</span><b>−${money(v)}</b>`).join('');
  $('stats').innerHTML=`<span>Wohnungen belegt</span><b>${S.B.filter(b=>!b.s&&b.z<=2&&b.occ>0).length.toLocaleString('de-DE')} Häuser</b><span>Schulplätze</span><b>${(stat.seats||0).toLocaleString('de-DE')} für ${(stat.kids||0).toLocaleString('de-DE')} Kinder</b><span>Unzufrieden</span><b>${Math.round((stat.unhappy||0)*100)} %</b><span>Autos unterwegs</span><b>${cars.length}</b>`;
- $('log').innerHTML=S.log.slice(-8).reverse().map(l=>`<li><span>${l[0]}</span> ${l[1]}</li>`).join('');spark();if(sel)select(sel)}
+ goalUI();$('log').innerHTML=S.log.slice(-8).reverse().map(l=>`<li><span>${l[0]}</span> ${l[1]}</li>`).join('');spark();if(sel)select(sel)}
 function spark(){const c=$('spark'),x=c.getContext('2d'),h=S.hist;x.clearRect(0,0,c.width,c.height);if(h.length<2)return;const m=Math.max(100,...h.map(r=>r[1]));
  x.strokeStyle=getComputedStyle(document.body).getPropertyValue('--acc')||'#2e9e5b';x.lineWidth=2;x.beginPath();h.forEach((r,n)=>{const px=n/(h.length-1)*c.width,py=c.height-r[1]/m*(c.height-4)-2;n?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
 function note(t){const d=dateOf(S.day);S.log.push([`${MON[d.m].slice(0,3)} ${d.y}`,t]);if(S.log.length>60)S.log.shift();toast(t);if($('log'))ui()}
@@ -321,15 +372,74 @@ function select(b){sel=b;const e=$('sel');dirty.blds=1;if(!b){e.hidden=true;retu
   <button class="btn" type="button" data-del>Abreißen</button>`}
  e.querySelector('.x').onclick=()=>select(null);e.querySelector('[data-del]').onclick=()=>{removeB(b.id);select(null)};map.triggerRepaint()}
 function sound(){}
+// ---------- Fortschritt: Freischaltungen, Ereignisse, Ziele (alles Spielregeln, nicht historisch) ----------
+const MILE=[{pop:0,n:'Siedlungsanfang',t:['road1','curve1','z1','z3','z0','s_kita','s_park','s_schule','bull']},
+ {pop:1500,n:'Kleine Siedlung',t:['road2','curve2','z2','s_heiz'],g:5e6},
+ {pop:5000,n:'Stadtteil',t:['z4','s_feuer'],g:10e6},
+ {pop:10000,n:'Großsiedlung',t:['metro','s_bahnhof','bullm'],g:20e6},
+ {pop:20000,n:'Trabantenstadt',t:[],g:30e6}];
+const fmtN=n=>Math.round(n).toLocaleString('de-DE');
+function mileOf(id){return MILE.findIndex(m=>m.t.includes(id))}
+function unlocked(id){if(!S||S.sc==='frei')return true;const m=mileOf(id);return m<0||m<=S.ms}
+function lockText(id){const m=MILE[mileOf(id)];return m?'ab '+fmtN(m.pop)+' Einwohnern':''}
+function milestones(){if(S.sc==='frei')return;while(S.ms+1<MILE.length&&(stat.pop||0)>=MILE[S.ms+1].pop){S.ms++;const m=MILE[S.ms];S.money+=m.g||0;
+  const names=m.t.map(id=>TOOLS.find(t=>t.id===id).n).join(', ');note(`Stufe „${m.n}“ erreicht: ${money(m.g)} Zuschuss.${names?' Neu: '+names+'.':''}`);const c=document.querySelector('[data-cat][aria-pressed=true]');if(c)renderTools(c.dataset.cat)}}
+function costF(){return S&&S.ev&&S.ev.id==='bau'?1.2:1}
+const EVENTS={winter:{n:'Harter Winter',d:'Es wird kaum gebaut.',m:2},bau:{n:'Baukosten steigen',d:'Bauen kostet 20 % mehr.',m:12},zuzug:{n:'Zuzugswelle',d:'Viele suchen eine Wohnung.',m:6},
+ heiz:{n:'Heizwerk gestört',d:'Fernwärme fällt aus.',m:1},konjunktur:{n:'Gute Konjunktur',d:'Firmen suchen Büros.',m:6}};
+function events(){const d=dateOf(S.day);if(S.ev&&S.day>=S.ev.until){note(EVENTS[S.ev.id].n+': vorbei.');S.ev=null;dirty.cov=1}
+ if(S.ev||S.sc==='frei'&&!S.flags.evAll||(stat.pop||0)<800||Math.random()>.05)return;
+ const pool=['bau','zuzug','konjunktur'];if(d.m===11||d.m<2)pool.push('winter','winter');if(S.B.some(b=>b.s==='heiz'))pool.push('heiz');
+ const id=pool[(Math.random()*pool.length)|0],e=EVENTS[id];S.ev={id,until:S.day+e.m*30};dirty.cov=1;note(`${e.n}: ${e.d} (${e.m} Monat${e.m>1?'e':''})`)}
+const pct=v=>Math.round(v*100)+' %';
+const SCEN={
+ wohnungsnot:{n:'Wohnungsnot',d:'West-Berlin braucht Wohnungen. Bringe bis Ende 1972 15.000 Menschen unter.',money:60e6,until:1972,
+  main:[{n:'Einwohner',v:()=>stat.pop||0,t:15000,f:fmtN}],
+  extra:[{n:'Unzufriedene höchstens 15 %',v:()=>1-(stat.unhappy||0),t:.85,f:v=>pct(1-v)},{n:'Kasse nicht im Minus',v:()=>S.money>=0?1:0,t:1,f:()=>money(S.money)},{n:'Genug Schulplätze',v:()=>stat.kids?Math.min(1,(stat.seats||0)/stat.kids):0,t:1,f:v=>pct(v)}]},
+ licht:{n:'Licht und Luft',d:'Wohnen im Grünen und in der Sonne: 8.000 Einwohner bis Ende 1975, zufrieden und ohne verschattete Wohnungen.',money:60e6,until:1975,
+  main:[{n:'Einwohner',v:()=>stat.pop||0,t:8000,f:fmtN},{n:'Zufriedenheit im Mittel 70',v:()=>stat.happy||0,t:70,f:v=>Math.round(v)},{n:'Verschattete Häuser höchstens 5 %',v:()=>1-(stat.shaded||0),t:.95,f:v=>pct(1-v)}],
+  extra:[{n:'80 % mit Park in der Nähe',v:()=>stat.parks||0,t:.8,f:pct},{n:'Kasse nicht im Minus',v:()=>S.money>=0?1:0,t:1,f:()=>money(S.money)}]},
+ kurz:{n:'Stadt der kurzen Wege',d:'10.000 Einwohner bis Ende 1978, und vier von fünf haben Schule, Laden und U-Bahn in der Nähe.',money:70e6,until:1978,
+  main:[{n:'Einwohner',v:()=>stat.pop||0,t:10000,f:fmtN},{n:'Schule, Laden und U-Bahn nah',v:()=>stat.reach||0,t:.8,f:pct}],
+  extra:[{n:'Zufriedenheit im Mittel 65',v:()=>stat.happy||0,t:65,f:v=>Math.round(v)},{n:'Kasse nicht im Minus',v:()=>S.money>=0?1:0,t:1,f:()=>money(S.money)}]},
+ frei:{n:'Freies Bauen',d:'Alles freigeschaltet, 150 Mio. DM, kein Ziel, keine Frist.',money:150e6,main:[],extra:[]}};
+function goalState(){const sc=SCEN[S.sc];const m=sc.main.map(g=>({n:g.n,v:g.v(),t:g.t,f:g.f})),x=sc.extra.map(g=>({n:g.n,v:g.v(),t:g.t,f:g.f}));
+ const ok=g=>g.v>=g.t;return{sc,main:m,extra:x,done:m.length>0&&m.every(ok),stars:1+x.filter(ok).length}}
+function goals(){if(S.over||S.sc==='frei')return;const g=goalState();
+ if(g.done){S.over='won';S.stars=Math.min(3,g.stars);note(`Ziel erreicht: ${g.sc.n}.`);endDialog(true,g)}
+ else if(g.sc.until&&dateOf(S.day).y>g.sc.until){S.over='lost';note(`Frist abgelaufen: ${g.sc.n}.`);endDialog(false,g)}}
+function goalUI(){const box=$('goal');if(!box)return;const g=goalState();
+ if(!g.main.length){box.innerHTML=`<p class="gname">${g.sc.n}</p><p class="mute">${g.sc.d}</p>`;$('goalChip').textContent='Freies Bauen';return}
+ const bar=x=>{const r=Math.max(0,Math.min(1,x.v/x.t));return`<div class="gl"><span>${x.n}</span><b>${x.f(x.v)}</b></div><div class="gb${r>=1?' ok':''}"><i style="width:${r*100}%"></i></div>`};
+ box.innerHTML=`<p class="gname">${g.sc.n}${g.sc.until?` <span class="mute">· bis Ende ${g.sc.until}</span>`:''}${S.over==='won'?' <span class="pos">· geschafft</span>':S.over==='lost'?' <span class="neg">· Frist vorbei</span>':''}</p>${g.main.map(bar).join('')}<p class="mute" style="margin:8px 0 2px">Für Sterne:</p>${g.extra.map(bar).join('')}
+  ${S.ev?`<p class="evt"><b>${EVENTS[S.ev.id].n}</b> – ${EVENTS[S.ev.id].d} Noch ${Math.max(1,Math.ceil((S.ev.until-S.day)/30))} Monat(e). <span class="mute">(ausgedacht)</span></p>`:''}
+  ${S.sc!=='frei'&&S.ms+1<MILE.length?`<p class="mute" style="margin-top:6px">Nächste Stufe „${MILE[S.ms+1].n}“ ab ${fmtN(MILE[S.ms+1].pop)} Einwohnern.</p>`:''}`;
+ const r=Math.min(...g.main.map(x=>Math.min(1,x.v/x.t)));$('goalChip').textContent=S.over==='won'?'Ziel erreicht':`Ziel ${Math.round(r*100)} %`}
+function dlg(html){const d=$('dlg');d.innerHTML=`<div class="dlgBox glass">${html}</div>`;d.hidden=false;setSpeed(0);return d}
+function chooser(cancel){const d=dlg(`<h2>Neues Spiel</h2><p class="mute">Januar 1960, die Felder zwischen Britz, Buckow und Rudow. Wähle eine Aufgabe. Alle Regeln und Zahlen sind ausgedacht.</p>
+ <div class="scs">${Object.entries(SCEN).map(([id,s])=>`<button type="button" class="sc" data-sc="${id}"><b>${s.n}</b><span>${s.d}</span></button>`).join('')}</div>${cancel?'<p><button type="button" class="btn" data-x>Abbrechen</button></p>':''}`);
+ d.onclick=e=>{const b=e.target.closest('[data-sc]');if(b){startGame(b.dataset.sc);return}if(e.target.closest('[data-x]')){d.hidden=true;setSpeed(1)}}}
+function startGame(id){S=fresh();S.sc=id;S.money=SCEN[id].money;cars.length=0;traffic.fill(0);rebuildRoad();dirty={roads:1,blds:1,zones:1,cov:1,conn:1};select(null);lastMonth=0;stat={};
+ $('dlg').hidden=true;note(`${SCEN[id].n}: ${SCEN[id].d} Ziehe zuerst eine Straße vom Rand ins Feld.`);$('tax').value=S.tax;$('taxL').textContent=S.tax+' %';
+ document.querySelectorAll('[data-cat]').forEach(x=>x.setAttribute('aria-pressed','false'));$('tools').hidden=true;setTool(null);lastSave=0;save();ui();setSpeed(1)}
+function endDialog(won,g){const st=won?'★'.repeat(S.stars)+'☆'.repeat(3-S.stars):'';
+ const d=dlg(`<h2>${won?'Geschafft':'Frist abgelaufen'}</h2>${won?`<p class="stars" aria-label="${S.stars} von 3 Sternen">${st}</p>`:''}<p>${g.sc.n}, ${MON[dateOf(S.day).m]} ${dateOf(S.day).y}.</p>
+ <div class="grid2"><span>Einwohner</span><b>${fmtN(stat.pop||0)}</b><span>Arbeitsplätze</span><b>${fmtN((stat.jobsShop||0)+(stat.jobsOffice||0))}</b><span>Zufriedenheit im Mittel</span><b>${Math.round(stat.happy||0)}</b><span>Kasse</span><b>${money(S.money)}</b></div>
+ ${g.extra.length?`<ul class="fac">${g.extra.map(x=>`<li><span>${x.n}</span><b class="${x.v>=x.t?'pos':'neg'}">${x.v>=x.t?'✓':'–'}</b></li>`).join('')}</ul>`:''}
+ <p><button type="button" class="btn pri" data-x>Weiterbauen</button> <button type="button" class="btn" data-new>Neues Spiel</button></p>`);
+ d.onclick=e=>{if(e.target.closest('[data-x]')){d.hidden=true;setSpeed(1)}else if(e.target.closest('[data-new]'))chooser(true)}}
 // ---------- Speichern ----------
-const KEY='gs-spiel-v2';
+const KEY='gs-spiel-v3',KEY2='gs-spiel-v2';
 function b64(a){let s='';const u=new Uint8Array(a.buffer);for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
 function ub64(s,T){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer)}
 function rle(a){const o=[];let v=a[0],n=0;for(let i=0;i<a.length;i++){if(a[i]===v&&n<65535)n++;else{o.push(v,n);v=a[i];n=1}}o.push(v,n);return o.join(',')}
 function unrle(s,T){const p=s.split(',').map(Number),a=new T(N);let k=0;for(let i=0;i<p.length;i+=2){a.fill(p[i],k,k+p[i+1]);k+=p[i+1]}return a}
-let lastSave=0;function save(){if(performance.now()-lastSave<2000)return;lastSave=performance.now();try{localStorage.setItem(KEY,JSON.stringify({v:2,road:rle(S.road),zone:rle(S.zone),metro:rle(S.metro),B:S.B.map(b=>[b.id,b.z||0,b.s||'',b.i,b.j,b.w,b.h,b.ax,b.lvl,b.occ,b.age,b.side?b.side.di:0,b.side?b.side.dj:0]),money:S.money,day:S.day,tax:S.tax,log:S.log,hist:S.hist,flags:S.flags,nextId:S.nextId}))}catch(e){}}
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(!j||j.v!==2)return false;S=fresh();S.road=unrle(j.road,Uint8Array);S.zone=unrle(j.zone,Uint8Array);S.metro=unrle(j.metro,Uint8Array);
- for(const r of j.B){const b={id:r[0],i:r[3],j:r[4],w:r[5],h:r[6],ax:r[7],lvl:r[8],occ:r[9],age:r[10],happy:50,bad:0};if(r[2])b.s=r[2];else{b.z=r[1];b.side={di:r[11],dj:r[12],ax:r[7]}}S.B.push(b);for(const k of cellsOf(b))S.bld[k]=b.id}
+let lastSave=0;function save(){if(performance.now()-lastSave<2000)return;lastSave=performance.now();try{localStorage.setItem(KEY,JSON.stringify({v:3,segs:S.segs.map(g=>[g.v,g.p.flat().map(x=>Math.round(x*100)/100)]),sc:S.sc,ms:S.ms,ev:S.ev,over:S.over,zone:rle(S.zone),metro:rle(S.metro),B:S.B.map(b=>[b.id,b.z||0,b.s||'',b.i,b.j,b.w,b.h,b.ax,b.lvl,b.occ,b.age,b.side?b.side.di:0,b.side?b.side.dj:0,+(b.ang||0).toFixed(3),b.bt||0]),money:S.money,day:S.day,tax:S.tax,log:S.log,hist:S.hist,flags:S.flags,nextId:S.nextId}))}catch(e){}}
+function load(){try{let j=JSON.parse(localStorage.getItem(KEY)||'null');if(!j)j=JSON.parse(localStorage.getItem(KEY2)||'null');if(!j||(j.v!==2&&j.v!==3))return false;S=fresh();S.zone=unrle(j.zone,Uint8Array);S.metro=unrle(j.metro,Uint8Array);
+ if(j.v===3){S.segs=j.segs.map(([v,f])=>{const p=[];for(let i=0;i<f.length;i+=2)p.push([f[i],f[i+1]]);return{v,p}});Object.assign(S,{sc:j.sc||'frei',ms:j.ms||0,ev:j.ev||null,over:j.over||null})}
+ else{const r=unrle(j.road,Uint8Array);for(let k=0;k<N;k++)if(r[k])S.segs.push({v:r[k],p:[[k%GW+.5,((k/GW)|0)+.5]]});S.sc='frei'}// alter Stand: Felder als Einzelstücke, freies Spiel
+ rebuildRoad();
+ for(const r of j.B){const b={id:r[0],i:r[3],j:r[4],w:r[5],h:r[6],ax:r[7],lvl:r[8],occ:r[9],age:r[10],happy:50,bad:0,ang:r[13]||0,bt:r[14]||0};if(r[2])b.s=r[2];else{b.z=r[1];b.side={di:r[11],dj:r[12],ax:r[7]}}S.B.push(b);for(const k of cellsOf(b))S.bld[k]=b.id}
  Object.assign(S,{money:j.money,day:j.day,tax:j.tax,log:j.log||[],hist:j.hist||[],flags:j.flags||{},nextId:j.nextId});return true}catch(e){console.warn(e);return false}}
 // ---------- Hauptschleife ----------
 let last=performance.now(),acc=0,lastMonth=-1,tickAcc=0;
@@ -338,7 +448,7 @@ function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;
  if(dirty.cov){coverage();dirty.cov=0;dirty.zones=1}
  if(dirty.zones){rebuildCand();drawZones();dirty.zones=0}
  if(dirty.roads){drawRoads();dirty.roads=0}
- if(speed){acc+=dt*1000;const ms=DAY_MS[speed];let steps=0;while(acc>=ms&&steps<6){acc-=ms;steps++;S.day+=1;tryGrow(demand());if(S.day%2===0)spawnTrips();
+ if(speed){acc+=dt*1000;const ms=DAY_MS[speed];let steps=0;while(acc>=ms&&steps<6){acc-=ms;steps++;S.day+=1;for(const b of S.B)if(b.bt>0&&--b.bt===0){dirty.blds=1;if(b.s)dirty.cov=1}if(S.day%5===0)dirty.blds=1;tryGrow(demand());if(S.day%2===0)spawnTrips();
    const m=Math.floor(S.day/30);if(m!==lastMonth){lastMonth=m;month();if(view==='verkehr')dirty.roads=1}
    chron()}
   stepCars(dt*(speed===3?2.2:speed===2?1.5:1));drawCars();tickAcc+=dt;if(tickAcc>1){tickAcc=0;$('date').textContent=`${MON[dateOf(S.day).m]} ${dateOf(S.day).y}`}}
@@ -362,9 +472,9 @@ Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg
    for(let x=0;x<W;x++)q.push(x,(H-1)*W+x);for(let y=0;y<H;y++)q.push(y*W,y*W+W-1);
    while(q.length){const k=q.pop();if(seen[k])continue;seen[k]=1;if(!isBg(k*4))continue;a[k*4+3]=0;const x=k%W;if(x>0)q.push(k-1);if(x<W-1)q.push(k+1);if(k>=W)q.push(k-W);if(k<W*(H-1))q.push(k+W)}x.putImageData(d,0,0);
    map.addSource('lb',{type:'canvas',canvas:c,animate:false,coordinates:F.corners});map.addLayer({id:'lb',type:'raster',source:'lb',paint:{'raster-fade-duration':0,'raster-saturation':-.2}},'spiel')});
-  if(!load()){S=fresh();note('Januar 1960. Die Felder zwischen Britz, Buckow und Rudow warten. Ziehe eine Straße vom Rand ins Feld.')}
+  const had=load();if(!had){S=fresh()}
   lastMonth=Math.floor(S.day/30);$('tax').value=S.tax;$('taxL').textContent=S.tax+' %';
-  initScene();buildUI();bind();setTool(null);setSpeed(1);connectivity();coverage();heights();month();$('load').remove();requestAnimationFrame(frame)});
+  initScene();buildUI();bind();setTool(null);setSpeed(1);connectivity();coverage();heights();month();$('load').remove();if(!had)chooser(false);requestAnimationFrame(frame)});
 }).catch(e=>{$('load').textContent='Spiel konnte nicht geladen werden.';console.error(e)});
-window.GS={cellLL:(i,j)=>{const l=G2L((i+.5)*CS,(j+.5)*CS);return toLL(l[0],l[1])},select:b=>select(b),get map(){return map},get grp(){return grp},get S(){return S},get stat(){return stat},apply:(id,a,b)=>apply(TOOLS.find(t=>t.id===id),a,b),setSpeed,cars,blocked};
+window.GS={newGame:id=>startGame(id),get goals(){return goalState()},cellLL:(i,j)=>{const l=G2L((i+.5)*CS,(j+.5)*CS);return toLL(l[0],l[1])},select:b=>select(b),get map(){return map},get grp(){return grp},get S(){return S},get stat(){return stat},apply:(id,a,b,c)=>apply(TOOLS.find(t=>t.id===id),a,b,c),setSpeed,cars,blocked};
 })();

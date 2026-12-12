@@ -64,6 +64,20 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 #toast{position:fixed;top:78px;left:50%;transform:translateX(-50%);background:rgba(20,22,28,.92);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .4s;pointer-events:none;max-width:520px;text-align:center;z-index:8}
 #load{position:fixed;inset:0;display:grid;place-items:center;font:600 16px Jost,sans-serif;color:#333;background:#c9c5bc;z-index:20}
 #legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin-top:6px}#legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#goal .gname{font:600 15px Jost,sans-serif;margin:0 0 6px}#goal p{margin:0}
+.gl{display:flex;justify-content:space-between;font-size:12.5px;margin-top:5px}.gl b{font-variant-numeric:tabular-nums}
+.gb{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-top:2px}.gb i{display:block;height:100%;background:var(--mute)}.gb.ok i{background:var(--acc)}
+.evt{margin-top:8px!important;font-size:12.5px;padding:6px 8px;border-radius:8px;background:var(--panel2)}
+#goalChip{border:1px solid var(--rule);background:var(--panel2);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+#tools button[aria-disabled=true]{opacity:.45}
+#dlg{position:fixed;inset:0;background:rgba(10,12,16,.45);display:grid;place-items:center;z-index:30;padding:16px}
+.dlgBox{max-width:620px;width:100%;padding:20px 22px;max-height:90vh;overflow:auto}.dlgBox h2{font:600 22px Jost,sans-serif;margin:0 0 6px}
+.scs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.sc{border:1px solid var(--rule);background:var(--panel2);border-radius:12px;padding:12px;text-align:left;display:flex;flex-direction:column;gap:4px}.sc b{font:600 15px Jost,sans-serif}.sc span{font-size:12.5px;color:var(--mute)}
+.sc:hover,.sc:focus-visible{border-color:var(--ink)}
+.stars{font-size:30px;letter-spacing:4px;margin:4px 0;color:var(--ink)}
+.btn.pri{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}
+@media (max-width:600px){.scs{grid-template-columns:1fr}}
 details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font-size:12.5px;margin:6px 0}
 @media (max-width:900px){#side{top:auto;bottom:150px;width:auto;left:10px;max-height:40vh}#pTog{display:inline-block}body:not(.pc) #side{display:none}#sel{top:auto;bottom:150px}
  #top{gap:6px 10px;padding:6px 10px}#top h1{display:none}.hideS{display:none}#cats button{padding:7px 9px;white-space:nowrap}#toolInfo{display:none}#speed button{padding:4px 7px}}
@@ -86,10 +100,13 @@ details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font
  <div class="kv"><small>Kasse</small><b id="money" class="num">–</b></div>
  <div class="kv hideS"><small>Bilanz</small><b id="bal" class="num" style="font-size:13px">–</b></div>
  <div id="dem" title="Nachfrage: Wohnen, Läden, Büros"><div class="bar" data-l="W"><i id="dR"></i></div><div class="bar" data-l="L"><i id="dC"></i></div><div class="bar" data-l="B"><i id="dO"></i></div></div>
+ <button id="goalChip" type="button" title="Ziel und Fortschritt">Ziel</button>
  <button id="pTog" class="btn" type="button">Stadt</button>
 </header>
 
 <aside id="side" class="glass" aria-label="Stadt">
+ <h2>Ziel</h2>
+ <div id="goal"></div>
  <h2>Haushalt im Monat</h2>
  <div id="budget" class="grid2"></div>
  <label style="display:block;margin-top:8px;font-size:13px">Steuersatz <b id="taxL">10 %</b><input id="tax" type="range" min="5" max="16" step="1" value="10"></label>
@@ -103,16 +120,17 @@ details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font
  <ul id="log"></ul>
  <h2>Über das Spiel</h2>
  <details><summary>Wie es funktioniert</summary>
-  <p>Zieh Straßen vom Rand des Spielfelds ins Feld. Nur Straßen, die mit dem Rand verbunden sind, bringen Zuzug; rot getönte Straßen hängen in der Luft. Weise daneben Zonen aus. Gebaut wird von selbst, wenn die Nachfrage-Balken oben steigen.</p>
+  <p>Zieh Straßen vom Rand des Spielfelds ins Feld, gerade in jedem Winkel oder geschwungen (ziehen, loslassen, biegen, klicken). Nur Straßen, die mit dem Rand verbunden sind, bringen Zuzug; rot getönte Straßen hängen in der Luft. Weise daneben Zonen aus. Gebaut wird von selbst, wenn die Nachfrage-Balken oben steigen.</p>
   <p>Bewohner wollen Schulen, Kitas, Parks, Läden und eine U-Bahn in der Nähe, keinen Lärm von Hauptstraßen und keine Verschattung durch hohe Häuser im Süden. Zufriedene Häuser wachsen eine Stufe höher. Großsiedlungen brauchen Fernwärme.</p>
-  <p>Die U-Bahn schließt nur am Nordrand an das Berliner Netz an. Tasten: Leertaste Pause, 1–3 Tempo, R dreht Dienste, B Abriss, Q/E drehen die Karte, WASD verschiebt, Esc beendet ein Werkzeug.</p></details>
+  <p>Die U-Bahn schließt nur am Nordrand an das Berliner Netz an. Mit jeder Stufe (1.500, 5.000, 10.000 Einwohner) kommen neue Bauten dazu. Ab und zu passiert etwas: ein harter Winter, steigende Baukosten, eine Zuzugswelle. Tasten: Leertaste Pause, 1–3 Tempo, R dreht Dienste, B Abriss, Q/E drehen die Karte, WASD verschiebt, Esc beendet ein Werkzeug.</p></details>
  <details><summary>Was echt ist und was nicht</summary>
   <p>Echt sind das Luftbild von 1959, die Lage der damals schon stehenden Häuser (sie blockieren das Bauen) und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
-  <p>Alles andere ist Spiel: Kosten, Steuern, Nachfrage, Bauformen, Zufriedenheit und Verkehr sind ausgedacht und sagen nichts über die echte Planung der Gropiusstadt. Die echte Bebauung zeigt die Karte.</p></details>
+  <p>Alles andere ist Spiel: Aufgaben, Stufen, Ereignisse, Kosten, Steuern, Nachfrage, Bauformen, Zufriedenheit und Verkehr sind ausgedacht und sagen nichts über die echte Planung der Gropiusstadt. Die echte Bebauung zeigt die Karte.</p></details>
  <p style="margin-top:12px"><button id="newGame" class="btn" type="button">Neues Spiel</button></p>
 </aside>
 
 <div id="sel" class="glass" hidden></div>
+<div id="dlg" hidden></div>
 
 <nav id="bot" aria-label="Werkzeuge">
  <div id="tools" class="glass" hidden></div>
