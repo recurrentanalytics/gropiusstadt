@@ -24,7 +24,7 @@ const SERV={
 // Eine Gruppe g=[Art, Anzahl Haushalte, Monate in der Lebensphase]. Arten: 0 allein, 1 Paar, 2 Familie, 3 Ältere.
 const HT=[{n:'Allein',p:1},{n:'Paar',p:2},{n:'Familie',p:2},{n:'Ältere',p:1.6}];
 // Gewichte je Art auf die Standortfaktoren (fehlt ein Eintrag: 1). Bewertet wird der Ort, nicht die Menschen.
-const HW=[{Schule:0,Kita:0,'U-Bahn':1.5,Läden:1.1,Park:.7,Lärm:.8},{Schule:.3,Kita:.4,'U-Bahn':1.2},{Schule:1.6,Kita:1.6,Park:1.3,'U-Bahn':.8,Lärm:1.2},{Schule:0,Kita:0,Läden:1.6,Park:1.2,Lärm:1.4,Feuerwache:1.3}];
+const HW=[{Schule:0,Kita:0,'U-Bahn':1.5,'Bus und Tram':1.3,Läden:1.1,Park:.7,Lärm:.8},{Schule:.3,Kita:.4,'U-Bahn':1.2,'Bus und Tram':1.1},{Schule:1.6,Kita:1.6,Park:1.3,'U-Bahn':.8,'Bus und Tram':.9,Lärm:1.2},{Schule:0,Kita:0,Läden:1.6,Park:1.2,Lärm:1.4,Feuerwache:1.3,'Bus und Tram':1.5}];
 const MIX={1:[.05,.25,.55,.15],2:[.15,.25,.45,.15]},START_M=[60,72,96,120];
 const KID=[[1,.9],[4,.9]];// Kinder kommen im 1. und 4. Jahr der Familienphase, je 0,9 im Mittel
 function kidsOf(y){const r={baby:0,kita:0,schule:0,jung:0};for(const[o,w]of KID){const a=y-o;if(a<0||a>=20)continue;r[a<1?'baby':a<6?'kita':a<16?'schule':'jung']+=w}return r}
@@ -45,7 +45,10 @@ function capOf(b){if(b.s){const s=SERV[b.s];return{res:0,jobs:Math.round(s.bw*s.
  if(b.z<=2)return{res:Math.round(unitsOf(b)*3.6),jobs:0};return{res:0,jobs:Math.round(fl/(b.z===3?45:25))}}
 const bHeight=b=>b.s?(SERV[b.s].g?SERV[b.s].g*3.6+1:.6):FORM[b.z][b.lvl].g*3+1;
 function coverage(){for(const c of Object.values(cov))c.fill(0);
- const stamp=(arr,b,r)=>{const ci=b.i+b.w/2,cj=b.j+b.h/2,R=r/CS;for(let j=Math.max(0,Math.floor(cj-R));j<Math.min(GH,Math.ceil(cj+R));j++)for(let i=Math.max(0,Math.floor(ci-R));i<Math.min(GW,Math.ceil(ci+R));i++){const d=Math.hypot(i+.5-ci,j+.5-cj)/R;if(d<1){const v=Math.round(255*(1-d*d*.6));const k=idx(i,j);if(v>arr[k])arr[k]=v}}};
+ const at=(arr,ci,cj,R,s)=>{for(let j=Math.max(0,Math.floor(cj-R));j<Math.min(GH,Math.ceil(cj+R));j++)for(let i=Math.max(0,Math.floor(ci-R));i<Math.min(GW,Math.ceil(ci+R));i++){const d=Math.hypot(i+.5-ci,j+.5-cj)/R;if(d<1){const v=Math.round(255*s*(1-d*d*.6));const k=idx(i,j);if(v>arr[k])arr[k]=v}}};
+ const stamp=(arr,b,r)=>at(arr,b.i+b.w/2,b.j+b.h/2,r/CS,1);
+ // Haltestellen von Bus und Straßenbahn: [Mitte i, Mitte j, Reichweite in Feldern, Stärke 0..1, Linie] (berechnet im Hauptthread)
+ for(const q of S.stops||[])at(cov.bus,q[0],q[1],q[2],q[3]);
  for(const b of S.B){if(b.s){const s=SERV[b.s];if(b.bt>0||b.s==='bahnhof'&&!stationLive(b)||b.s==='heiz'&&S.ev&&S.ev.id==='heiz')continue;stamp(cov[b.s],b,s.r)}else if(b.z===3&&b.occ>0)stamp(cov.laden,b,500)}
  for(const t of S.trees){const ci=t[0],cj=t[1];for(let j=Math.max(0,Math.floor(cj-8));j<Math.min(GH,Math.ceil(cj+8));j++)for(let i=Math.max(0,Math.floor(ci-8));i<Math.min(GW,Math.ceil(ci+8));i++){const d=Math.hypot(i+.5-ci,j+.5-cj)/8;if(d<1){const k=idx(i,j);cov.baum[k]=Math.min(255,cov.baum[k]+Math.round(14*(1-d)))}}}
  noise.fill(0);for(let k=0;k<N;k++)if(S.road[k]===2){const i=k%GW,j=(k/GW)|0;for(let dj=-3;dj<=3;dj++)for(let di=-3;di<=3;di++){const ii=i+di,jj=j+dj;if(inG(ii,jj)){const v=255-Math.max(Math.abs(di),Math.abs(dj))*70;const kk=idx(ii,jj);if(v>noise[kk])noise[kk]=v}}}}
@@ -53,9 +56,9 @@ function stationLive(b){for(const k of cellsOf(b))if(mconn[k])return true;return
 function heights(){hmap.fill(0);for(const b of S.B){const h=bHeight(b);for(const k of cellsOf(b))hmap[k]=h}}
 function factors(b){const ks=cellsOf(b);const avg=a=>{let s=0;for(const k of ks)s+=a[k];return s/ks.length/255};
  const f={};
- if(b.z<=2){const sR=stat.seatR==null?1:stat.seatR,kR=stat.kitaR==null?1:stat.kitaR;f.Schule=avg(cov.schule)*16*sR;f.Kita=avg(cov.kita)*8*kR;f.Park=avg(cov.park)*12;f.Läden=avg(cov.laden)*12;f['U-Bahn']=avg(cov.bahnhof)*(b.z===2?16:8);f.Feuerwache=avg(cov.feuer)*6;
+ if(b.z<=2){const sR=stat.seatR==null?1:stat.seatR,kR=stat.kitaR==null?1:stat.kitaR;f.Schule=avg(cov.schule)*16*sR;f.Kita=avg(cov.kita)*8*kR;f.Park=avg(cov.park)*12;f.Läden=avg(cov.laden)*12;f['U-Bahn']=avg(cov.bahnhof)*(b.z===2?16:8);f['Bus und Tram']=Math.max(0,avg(cov.bus)-avg(cov.bahnhof)*.6)*(b.z===2?8:6);f.Feuerwache=avg(cov.feuer)*6;
   f.Fernwärme=b.z===2?(avg(cov.heiz)>.05?10:-14):avg(cov.heiz)*4;f.Bäume=avg(cov.baum)*8;f.Lärm=-avg(noise)*12*(1-.4*avg(cov.baum));f.Verschattung=-shade(b)*18}
- else{f.Kundschaft=Math.min(1,(stat.pop||0)/4000)*14;f['U-Bahn']=avg(cov.bahnhof)*12;f.Feuerwache=avg(cov.feuer)*6;f.Verkehr=-Math.min(1,jam(b))*14;f.Park=avg(cov.park)*4}
+ else{f.Kundschaft=Math.min(1,(stat.pop||0)/4000)*14;f['U-Bahn']=avg(cov.bahnhof)*12;f['Bus und Tram']=avg(cov.bus)*5;f.Feuerwache=avg(cov.feuer)*6;f.Verkehr=-Math.min(1,jam(b))*14;f.Park=avg(cov.park)*4}
  f.Steuern=-(S.tax-10)*2.5;
  if(!roadOK(b))f['Keine Straße']=-40;return f}
 function fitFor(f,t){let h=50;for(const k in f){const w=HW[t][k];h+=f[k]*(w===undefined?1:w)}return Math.max(0,Math.min(100,Math.round(h)))}

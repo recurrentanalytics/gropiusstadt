@@ -3,7 +3,7 @@
 'use strict';
 importScripts('spiel-sim.js');
 const N=SIM.N,cov={},noise=new Uint8Array(N),hmap=new Float32Array(N);
-for(const k of['schule','kita','park','heiz','feuer','bahnhof','laden','baum'])cov[k]=new Uint8Array(N);
+for(const k of['schule','kita','park','heiz','feuer','bahnhof','laden','baum','bus'])cov[k]=new Uint8Array(N);
 onmessage=e=>{const m=e.data,t0=performance.now();
  SIM.use({S:m.S,stat:m.stat,cov,noise,hmap,traffic:m.traffic,conn:m.conn,mconn:m.mconn});
  SIM.coverage();let month=null;
