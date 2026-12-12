@@ -135,6 +135,7 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
 #nav{position:fixed;right:calc(318px + 22px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;padding:5px;gap:2px;z-index:3}
 #nav button{width:36px;height:36px;border:0;background:none;border-radius:10px;display:grid;place-items:center;color:var(--ink);touch-action:none}
 #nav button:hover{background:var(--panel2)}#nav button:active{background:var(--ink);color:light-dark(#fff,#111)}#nav .ic{width:19px;height:19px}
+#nav button.pv{height:44px;grid-template-rows:auto auto;gap:1px;align-content:center}#nav .pv small{font-size:9.5px;font-weight:600;color:var(--mute);line-height:1}#nav .pv[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#111)}#nav .pv[aria-pressed=true] small{color:inherit}
 #nav .nsep{width:22px;height:1px;background:var(--rule);margin:2px 0}.cmp{transition:transform .1s}
 #navHelp{position:fixed;right:calc(318px + 76px);top:50%;transform:translateY(-50%);width:330px;padding:14px 16px;z-index:6;font-size:12.5px}
 #navHelp h3{margin:0 0 8px;font:600 16px Jost,sans-serif}#navHelp .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:20px;color:var(--mute)}
@@ -250,6 +251,11 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
  <div id="dock" class="glass"><div id="cats" role="toolbar" aria-label="Werkzeug-Gruppen"></div><div id="toolRow"><div id="toolOpts" class="seg" hidden></div><div id="toolInfo"></div></div></div>
 </nav>
 <div id="nav" class="glass" aria-label="Kamera">
+ <button type="button" class="pv" data-n="plan" aria-pressed="false" title="Plan: senkrecht von oben"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M12 4v16"/></svg><small>Plan</small></button>
+ <button type="button" class="pv" data-n="vogel" aria-pressed="false" title="Vogelperspektive: schräg von oben"><svg class="ic" viewBox="0 0 24 24"><path d="M6 19h12l3-9H3z"/><path d="M8 13h8"/></svg><small>Vogel</small></button>
+ <button type="button" class="pv" data-n="iso" aria-pressed="false" title="Isometrisch: fast parallel, über Eck"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg><small>Iso</small></button>
+ <button type="button" class="pv" data-n="nah" aria-pressed="false" title="Nah: flach über der Straße"><svg class="ic" viewBox="0 0 24 24"><path d="M2 20 9 9l4 6 3-4 6 9z"/><circle cx="17" cy="6" r="2"/></svg><small>Nah</small></button>
+ <i class="nsep"></i>
  <button type="button" data-n="zi" title="Hineinzoomen (Mausrad)" aria-label="Hineinzoomen"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
  <button type="button" data-n="zo" title="Herauszoomen (Mausrad)" aria-label="Herauszoomen"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
  <i class="nsep"></i>
@@ -266,6 +272,7 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
  <dl><dt>Verschieben</dt><dd>linke Maustaste ziehen · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder Pfeiltasten halten · mittlere Maustaste (auch mit Werkzeug)</dd>
  <dt>Zoomen</dt><dd>Mausrad (zur Maus hin) · <b>+</b>/<b>−</b> rechts</dd>
  <dt>Drehen</dt><dd>rechte Maustaste ziehen (seitlich) · <kbd>Q</kbd><kbd>E</kbd> halten</dd>
+ <dt>Blickwinkel</dt><dd>Knöpfe rechts: Plan, Vogel, Iso, Nah</dd>
  <dt>Kippen</dt><dd>rechte Maustaste ziehen (hoch/runter) · <kbd>T</kbd><kbd>G</kbd> halten</dd>
  <dt>Schneller</dt><dd><kbd>Umschalt</kbd> dazu halten</dd>
  <dt>Bauen</dt><dd>Werkzeug unten wählen, ziehen oder klicken · <kbd>Esc</kbd> beendet</dd>
