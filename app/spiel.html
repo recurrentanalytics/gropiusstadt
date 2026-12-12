@@ -66,7 +66,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 #sel .mute{color:var(--mute);font-size:12.5px;margin:2px 0 8px}#sel p{margin:4px 0}
 #sel .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:20px;color:var(--mute)}
 .fac{list-style:none;margin:6px 0 10px;padding:0;font-size:12.5px}.fac li{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dotted var(--rule)}
-#tip{position:fixed;pointer-events:none;background:rgba(20,22,28,.9);color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;z-index:9;max-width:260px}
+#tip .bad{color:#ff9a8f}#tip{position:fixed;pointer-events:none;background:rgba(20,22,28,.9);color:#fff;font-size:12px;padding:4px 8px;border-radius:6px;z-index:9;max-width:260px}
 #toast{position:fixed;top:78px;left:50%;transform:translateX(-50%);background:rgba(20,22,28,.92);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .4s;pointer-events:none;max-width:520px;text-align:center;z-index:8}
 #load{position:fixed;inset:0;display:grid;place-items:center;font:600 16px Jost,sans-serif;color:#333;background:#c9c5bc;z-index:20}
 #legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--mute);margin-top:6px}#legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
@@ -168,7 +168,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font
 
 <nav id="bot" aria-label="Werkzeuge">
  <div id="tools" class="glass" hidden></div>
- <div class="glass" style="display:flex;flex-direction:column;align-items:center"><div id="cats"></div><div id="toolInfo"></div></div>
+ <div class="glass" style="display:flex;flex-direction:column;align-items:center"><div id="cats"></div><div id="toolOpts" class="seg" hidden></div><div id="toolInfo"></div></div>
 </nav>
 <div id="tip" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
