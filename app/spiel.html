@@ -82,6 +82,16 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .stars{font-size:30px;letter-spacing:4px;margin:4px 0;color:var(--ink)}
 .btn.pri{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}
 @media (max-width:600px){.scs{grid-template-columns:1fr}}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}label.btn{cursor:pointer}
+.slots{list-style:none;margin:12px 0 10px;padding:0;display:flex;flex-direction:column;gap:8px}
+.slot{display:flex;gap:12px;border:1px solid var(--rule);background:var(--panel2);border-radius:12px;padding:10px}.slot.cur{border-color:var(--ink)}
+.slot img,.slot .noimg{width:111px;height:84px;border-radius:6px;flex:none;object-fit:cover;background:var(--rule);image-rendering:auto}
+.si{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;font-size:12.5px}.si .sn{font:600 15px Jost,sans-serif;overflow-wrap:anywhere}.sh{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--rule);border-radius:99px;padding:0 7px;margin-left:4px;line-height:18px;color:var(--mute)}.tag.ok{color:var(--acc);border-color:var(--acc)}
+.acts{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin-top:6px}.lnk{background:none;border:0;padding:2px 0;color:var(--ink);text-decoration:underline;text-underline-offset:2px;cursor:pointer;font:inherit}
+.lnk.del{color:var(--neg)}.lnk.sure{font-weight:700}input.ren{font:600 15px Jost,sans-serif;padding:2px 6px;border:1px solid var(--ink);border-radius:6px;background:var(--glass);color:var(--ink)}
+.use{height:6px;background:var(--rule);border-radius:3px;overflow:hidden}.use i{display:block;height:100%;background:var(--mute)}
+@media (max-width:600px){.slot img,.slot .noimg{width:74px;height:56px}}
 details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font-size:12.5px;margin:6px 0}
 @media (max-width:900px){#side{top:auto;bottom:150px;width:auto;left:10px;max-height:40vh}#pTog{display:inline-block}body:not(.pc) #side{display:none}#sel{top:auto;bottom:150px}
  #top{gap:6px 10px;padding:6px 10px}#top h1{display:none}.hideS{display:none}#cats button{padding:7px 9px;white-space:nowrap}#toolInfo{display:none}#speed button{padding:4px 7px}}
@@ -138,7 +148,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:12.5px}details p{font
  <details><summary>Was echt ist und was nicht</summary>
   <p>Echt sind das Luftbild von 1959, die Lage der damals schon stehenden Häuser (sie blockieren das Bauen) und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
   <p>Alles andere ist Spiel: Aufgaben, Stufen, Ereignisse, Haushalte und Lebensphasen, Kosten, Steuern, Nachfrage, Bauformen, Zufriedenheit und Verkehr sind ausgedacht und sagen nichts über die echte Planung der Gropiusstadt. Die echte Bebauung zeigt die Karte.</p></details>
- <p style="margin-top:12px"><button id="newGame" class="btn" type="button">Neues Spiel</button></p>
+ <p class="row" style="margin-top:12px"><button id="slotsBtn" class="btn" type="button">Spielstände</button><button id="newGame" class="btn" type="button">Neues Spiel</button></p>
 </aside>
 
 <div id="sel" class="glass" hidden></div>

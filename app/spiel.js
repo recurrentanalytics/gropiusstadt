@@ -465,7 +465,7 @@ function buildUI(){const cats=[...new Set(TOOLS.map(t=>t.cat))];
  $('speed').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setSpeed(+b.dataset.s)};
  $('kidc').onmousemove=kidHover;$('kidc').onmouseleave=kidHover;
  $('tax').oninput=e=>{S.tax=+e.target.value;$('taxL').textContent=S.tax+' %';ui()};
- $('newGame').onclick=()=>chooser(true);
+ $('newGame').onclick=()=>chooser(true);$('slotsBtn').onclick=()=>saveDialog();
  $('pTog').onclick=()=>document.body.classList.toggle('pc');
  $('goalChip').onclick=()=>{document.body.classList.toggle('pc',matchMedia('(max-width:900px)').matches);$('side').scrollTop=0}}
 function renderTools(cat){$('tools').innerHTML=TOOLS.filter(t=>t.cat===cat).map(t=>{const u=unlocked(t.id);return`<button type="button" data-tool="${t.id}" aria-pressed="${tool&&tool.id===t.id}"${u?'':' aria-disabled="true"'}><b>${t.n}</b><span>${u?t.d:lockText(t.id)}</span></button>`}).join('')}
@@ -509,7 +509,7 @@ function select(b){sel=b;const e=$('sel');dirty.blds=1;if(!b){e.hidden=true;retu
   <ul class="fac">${Object.entries(fs).filter(([,v])=>Math.abs(v)>=.5).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<li><span>${k}</span><b class="${v<0?'neg':'pos'}">${v>0?'+':''}${Math.round(v)}</b></li>`).join('')}</ul>
   <button class="btn" type="button" data-del>Abreißen</button>`}
  e.querySelector('.x').onclick=()=>select(null);e.querySelector('[data-del]').onclick=()=>{removeB(b.id);select(null)};map.triggerRepaint()}
-function selHH(b){const U=unitsOf(b),H=b.hh||[],c=[0,0,0,0];for(const g of H)c[g[0]]+=g[1];const n=c.reduce((a,v)=>a+v,0);const fit=b.fit||[50,50,50,50];
+function selHH(b){const U=unitsOf(b),H=b.hh||[],c=[0,0,0,0];for(const g of H)c[g[0]]+=g[1];const n=c.reduce((a,v)=>a+v,0);const fit=b.fit||(()=>{const f=factors(b);return HT.map((_,t)=>fitFor(f,t))})();
  let kk={kita:0,schule:0};for(const g of H)if(g[0]===2){const q=kidsOf(g[2]/12);kk.kita+=q.kita*g[1];kk.schule+=q.schule*g[1]}
  return`<p>${n} von ${U} Wohnung${U>1?'en':''} belegt, ${b.occ} Bewohner${kk.kita+kk.schule>=.5?`, davon ${Math.round(kk.kita)} im Kita- und ${Math.round(kk.schule)} im Schulalter`:''} · Zufriedenheit <b>${b.happy}</b></p>${hhBar(c)}
  <p class="mute" style="margin:8px 0 2px">Wie gut der Ort passt für</p><ul class="fac">${HT.map((h,i)=>`<li><span><i class="sw" style="background:var(${HCOL[i]})"></i>${h.n}${c[i]?` (${c[i]})`:''}</span><b class="${fit[i]<45?'neg':fit[i]>=60?'pos':''}">${fit[i]}</b></li>`).join('')}</ul>
@@ -560,11 +560,48 @@ function goalUI(){const box=$('goal');if(!box)return;const g=goalState();
  const r=Math.min(...g.main.map(x=>Math.min(1,x.v/x.t)));$('goalChip').textContent=S.over==='won'?'Ziel erreicht':`Ziel ${Math.round(r*100)} %`}
 function dlg(html){const d=$('dlg');d.innerHTML=`<div class="dlgBox glass">${html}</div>`;d.hidden=false;setSpeed(0);return d}
 function chooser(cancel){const d=dlg(`<h2>Neues Spiel</h2><p class="mute">Januar 1960, die Felder zwischen Britz, Buckow und Rudow. Wähle eine Aufgabe. Alle Regeln und Zahlen sind ausgedacht.</p>
- <div class="scs">${Object.entries(SCEN).map(([id,s])=>`<button type="button" class="sc" data-sc="${id}"><b>${s.n}</b><span>${s.d}</span></button>`).join('')}</div>${cancel?'<p><button type="button" class="btn" data-x>Abbrechen</button></p>':''}`);
+ <div class="scs">${Object.entries(SCEN).map(([id,s])=>`<button type="button" class="sc" data-sc="${id}"><b>${s.n}</b><span>${s.d}</span></button>`).join('')}</div><p class="row">${cancel?'<button type="button" class="btn" data-x>Abbrechen</button>':''}<label class="btn">Spielstand aus Datei<input type="file" accept=".json,application/json" hidden data-imp></label></p>`);
+ d.querySelector('[data-imp]').onchange=e=>importFile(e.target.files[0]);
  d.onclick=e=>{const b=e.target.closest('[data-sc]');if(b){startGame(b.dataset.sc);return}if(e.target.closest('[data-x]')){d.hidden=true;setSpeed(1)}}}
-function startGame(id){S=fresh();S.sc=id;S.money=SCEN[id].money;cars.length=0;traffic.fill(0);rebuildRoad();dirty={roads:1,blds:1,zones:1,cov:1,conn:1};select(null);lastMonth=0;stat={};
+function startGame(id){if(S&&slot)save(true);if(slots().length>=MAXSLOT){toast(`Höchstens ${MAXSLOT} Spielstände. Lösche zuerst einen alten.`);saveDialog();return}slot=newSlotId();S=fresh();S.sc=id;S.money=SCEN[id].money;cars.length=0;traffic.fill(0);rebuildRoad();dirty={roads:1,blds:1,zones:1,cov:1,conn:1};select(null);lastMonth=0;stat={};
  $('dlg').hidden=true;note(`${SCEN[id].n}: ${SCEN[id].d} Ziehe zuerst eine Straße vom Rand ins Feld.`);$('tax').value=S.tax;$('taxL').textContent=S.tax+' %';
- document.querySelectorAll('[data-cat]').forEach(x=>x.setAttribute('aria-pressed','false'));$('tools').hidden=true;setTool(null);lastSave=0;save();ui();setSpeed(1)}
+ document.querySelectorAll('[data-cat]').forEach(x=>x.setAttribute('aria-pressed','false'));$('tools').hidden=true;setTool(null);lastSave=0;save(true);ui();setSpeed(1)}
+function resetRun(){cars.length=0;traffic.fill(0);dirty={roads:1,blds:1,zones:1,cov:1,conn:1};select(null);setTool(null);lastMonth=Math.floor(S.day/30);
+ $('tax').value=S.tax;$('taxL').textContent=S.tax+' %';connectivity();coverage();heights();dirty.conn=0;if(stat.pop==null)month();ui()}
+function useSlot(id){if(id===slot)return;save(true);const j=JSON.parse(localStorage.getItem(SLOT(id))||'null');const keep=S,ks=stat;
+ if(!applyData(j)){S=keep;stat=ks;toast('Dieser Spielstand lässt sich nicht lesen.');return}slot=id;try{localStorage.setItem(LAST,id)}catch(e){}
+ resetRun();$('dlg').hidden=true;note('Spielstand geladen: '+(slots().find(q=>q.id===id)||{}).name);setSpeed(1)}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function ago(ts){const d=(Date.now()-ts)/1000;if(d<60)return'gerade eben';if(d<3600)return`vor ${Math.round(d/60)} Min.`;const t=new Date(ts),n=new Date();
+ const hm=t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});return t.toDateString()===n.toDateString()?'heute '+hm:t.toLocaleDateString('de-DE')+' '+hm}
+function usage(){let n=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('gs-spiel'))n+=(localStorage.getItem(k)||'').length+k.length}return n*2}// UTF-16
+function saveDialog(){save(true);const L=slots().sort((a,b)=>b.ts-a.ts),u=usage(),cap=5*1024*1024;
+ const row=m=>{const d=dateOf(m.day||0),cur=m.id===slot;return`<li class="slot${cur?' cur':''}" data-id="${m.id}">${m.thumb?`<img src="${m.thumb}" alt="">`:'<span class="noimg"></span>'}
+  <div class="si"><div class="sh"><b class="sn">${esc(m.name)}</b>${cur?'<span class="tag">läuft</span>':''}${m.over==='won'?'<span class="tag ok">Ziel erreicht</span>':m.over==='lost'?'<span class="tag">Frist abgelaufen</span>':''}</div>
+  <span class="mute">${SCEN[m.sc]?SCEN[m.sc].n:''} · ${MON[d.m]} ${d.y} · ${fmtN(m.pop||0)} Einwohner · ${money(m.money||0)}</span><span class="mute">gespeichert ${ago(m.ts)}</span>
+  <span class="acts">${cur?'':'<button type="button" class="btn" data-a="load">Laden</button>'}<button type="button" class="lnk" data-a="ren">Umbenennen</button><button type="button" class="lnk" data-a="copy">Kopie</button><button type="button" class="lnk" data-a="exp">Datei</button><button type="button" class="lnk del" data-a="del">Löschen</button></span></div></li>`};
+ const d=dlg(`<h2>Spielstände</h2><p class="mute">Gespeichert wird von selbst, jeden Spielmonat, in diesem Browser. Mit „Datei“ nimmst du einen Stand mit auf ein anderes Gerät.</p>
+  <ul class="slots">${L.map(row).join('')||'<li class="mute">Noch keine Spielstände.</li>'}</ul>
+  <div class="use"><i style="width:${Math.min(100,u/cap*100).toFixed(1)}%"></i></div><p class="mute" style="font-size:12px;margin:4px 0 12px">${u<1048576?Math.max(1,Math.round(u/1024))+' KB':(u/1048576).toLocaleString('de-DE',{maximumFractionDigits:1})+' MB'} von etwa 5 MB belegt · ${L.length} von ${MAXSLOT} Ständen</p>
+  <p class="row"><button type="button" class="btn" data-a="new">Neues Spiel</button><label class="btn">Datei laden<input type="file" accept=".json,application/json" hidden data-a="imp"></label><button type="button" class="btn" data-x>Schließen</button></p>`);
+ d.onclick=e=>{const b=e.target.closest('[data-a],[data-x]');if(!b)return;if(b.hasAttribute('data-x')){d.hidden=true;setSpeed(1);return}
+  const a=b.dataset.a,li=b.closest('[data-id]'),id=li&&li.dataset.id,L2=slots(),m=L2.find(q=>q.id===id);
+  if(a==='new'){chooser(true);return}if(a==='imp')return;
+  if(a==='load')useSlot(id);
+  else if(a==='ren'){const sn=li.querySelector('.sn'),inp=document.createElement('input');inp.value=m.name;inp.maxLength=40;inp.className='ren';sn.replaceWith(inp);inp.focus();inp.select();
+   let fin=0;const done=ok=>{if(fin)return;fin=1;if(ok&&inp.value.trim()){m.name=inp.value.trim();setSlots(L2)}saveDialog()};inp.onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Enter')done(true);if(ev.key==='Escape')done(false)};inp.onblur=()=>done(true)}
+  else if(a==='copy'){if(L2.length>=MAXSLOT){toast(`Höchstens ${MAXSLOT} Spielstände.`);return}const raw=localStorage.getItem(SLOT(id)),nid=newSlotId();
+   try{localStorage.setItem(SLOT(nid),raw)}catch(err){toast('Speicher im Browser voll.');return}L2.push(Object.assign({},m,{id:nid,name:(m.name+' (Kopie)').slice(0,40),ts:Date.now()}));setSlots(L2);saveDialog()}
+  else if(a==='exp'){const blob=new Blob([JSON.stringify({app:'gropiusstadt-spiel',name:m.name,meta:{sc:m.sc,day:m.day,pop:m.pop,thumb:m.thumb||null},data:JSON.parse(localStorage.getItem(SLOT(id)))})],{type:'application/json'});
+   const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download='gropiusstadt-spiel-'+m.name.replace(/[^\wäöüÄÖÜß-]+/g,'-').slice(0,40)+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+  else if(a==='del'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Wirklich löschen?';b.classList.add('sure');return}
+   localStorage.removeItem(SLOT(id));setSlots(L2.filter(q=>q.id!==id));if(id===slot){slot=null;const R=slots().sort((x,y)=>y.ts-x.ts);if(R.length){const j=JSON.parse(localStorage.getItem(SLOT(R[0].id))||'null');if(applyData(j)){slot=R[0].id;resetRun()}}else{chooser(false);return}}saveDialog()}};
+ d.querySelector('[data-a=imp]').onchange=e=>importFile(e.target.files[0])}
+function importFile(f){if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result);if(o.app!=='gropiusstadt-spiel'||!o.data||(o.data.v!==3&&o.data.v!==2))throw 0;
+  const L=slots();if(L.length>=MAXSLOT){toast(`Höchstens ${MAXSLOT} Spielstände.`);return}const id=newSlotId(),raw=JSON.stringify(o.data);localStorage.setItem(SLOT(id),raw);
+  const st=o.data.stat||{};L.push({id,name:String(o.name||'Importiert').slice(0,40),sc:SCEN[o.data.sc]?o.data.sc:'frei',day:o.data.day||0,pop:st.pop||0,money:o.data.money||0,ts:Date.now(),size:raw.length,thumb:o.meta&&typeof o.meta.thumb==='string'&&o.meta.thumb.startsWith('data:image/png;base64,')?o.meta.thumb:undefined});setSlots(L);
+  if(!S||!slot){useSlotBoot(id)}else{toast('Spielstand übernommen.');saveDialog()}}catch(e){toast('Das ist keine Spielstand-Datei.')}};r.readAsText(f)}
+function useSlotBoot(id){const j=JSON.parse(localStorage.getItem(SLOT(id))||'null');if(applyData(j)){slot=id;try{localStorage.setItem(LAST,id)}catch(e){}resetRun();$('dlg').hidden=true;setSpeed(1)}}
 function endDialog(won,g){const st=won?'★'.repeat(S.stars)+'☆'.repeat(3-S.stars):'';
  const d=dlg(`<h2>${won?'Geschafft':'Frist abgelaufen'}</h2>${won?`<p class="stars" aria-label="${S.stars} von 3 Sternen">${st}</p>`:''}<p>${g.sc.n}, ${MON[dateOf(S.day).m]} ${dateOf(S.day).y}.</p>
  <div class="grid2"><span>Einwohner</span><b>${fmtN(stat.pop||0)}</b><span>Arbeitsplätze</span><b>${fmtN((stat.jobsShop||0)+(stat.jobsOffice||0))}</b><span>Zufriedenheit im Mittel</span><b>${Math.round(stat.happy||0)}</b><span>Kasse</span><b>${money(S.money)}</b></div>
@@ -577,13 +614,40 @@ function b64(a){let s='';const u=new Uint8Array(a.buffer);for(let i=0;i<u.length
 function ub64(s,T){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer)}
 function rle(a){const o=[];let v=a[0],n=0;for(let i=0;i<a.length;i++){if(a[i]===v&&n<65535)n++;else{o.push(v,n);v=a[i];n=1}}o.push(v,n);return o.join(',')}
 function unrle(s,T){const p=s.split(',').map(Number),a=new T(N);let k=0;for(let i=0;i<p.length;i+=2){a.fill(p[i],k,k+p[i+1]);k+=p[i+1]}return a}
-let lastSave=0;function save(){if(performance.now()-lastSave<2000)return;lastSave=performance.now();try{localStorage.setItem(KEY,JSON.stringify({v:3,segs:S.segs.map(g=>[g.v,g.p.flat().map(x=>Math.round(x*100)/100)]),sc:S.sc,ms:S.ms,ev:S.ev,over:S.over,trees:S.trees.map(t=>[Math.round(t[0]*100)/100,Math.round(t[1]*100)/100,t[2]]),zone:rle(S.zone),metro:rle(S.metro),B:S.B.map(b=>[b.id,b.z||0,b.s||'',b.i,b.j,b.w,b.h,b.ax,b.lvl,b.occ,b.age,b.side?b.side.di:0,b.side?b.side.dj:0,+(b.ang||0).toFixed(3),b.bt||0,(b.hh||[]).flat()]),money:S.money,day:S.day,tax:S.tax,log:S.log,hist:S.hist,flags:S.flags,nextId:S.nextId,out:S.out}))}catch(e){}}
-function load(){try{let j=JSON.parse(localStorage.getItem(KEY)||'null');if(!j)j=JSON.parse(localStorage.getItem(KEY2)||'null');if(!j||(j.v!==2&&j.v!==3))return false;S=fresh();S.zone=unrle(j.zone,Uint8Array);S.metro=unrle(j.metro,Uint8Array);
+// ---------- Spielstände ----------
+// Jedes Spiel ist ein eigener Stand im Browser (localStorage). Verzeichnis IDX mit Kurzinfos und Vorschaubild, Daten je Stand unter SLOT(id).
+const IDX='gs-spiel-staende',SLOT=id=>'gs-spiel-stand-'+id,LAST='gs-spiel-zuletzt',MAXSLOT=12;
+let slot=null,lastThumb=0,fullWarn=0;
+function slots(){try{return JSON.parse(localStorage.getItem(IDX)||'[]')}catch(e){return[]}}
+function setSlots(a){try{localStorage.setItem(IDX,JSON.stringify(a))}catch(e){}}
+function newSlotId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function serialize(){return {v:3,segs:S.segs.map(g=>[g.v,g.p.flat().map(x=>Math.round(x*100)/100)]),sc:S.sc,ms:S.ms,ev:S.ev,over:S.over,trees:S.trees.map(t=>[Math.round(t[0]*100)/100,Math.round(t[1]*100)/100,t[2]]),zone:rle(S.zone),metro:rle(S.metro),B:S.B.map(b=>[b.id,b.z||0,b.s||'',b.i,b.j,b.w,b.h,b.ax,b.lvl,b.occ,b.age,b.side?b.side.di:0,b.side?b.side.dj:0,+(b.ang||0).toFixed(3),b.bt||0,(b.hh||[]).flat()]),money:S.money,day:S.day,tax:S.tax,log:S.log,hist:S.hist,flags:S.flags,nextId:S.nextId,out:S.out,stars:S.stars||0,stat}}
+function thumb(){// kleines Bild vom Spielfeld: Zonen, Gebäude, Straßen (Norden oben im Raster)
+ const c=document.createElement('canvas');c.width=GW;c.height=GH;const x=c.getContext('2d'),im=x.createImageData(GW,GH),a=im.data;
+ for(let k=0;k<N;k++){const i=k%GW,j=(k/GW)|0,p=((GH-1-j)*GW+i)*4;let col=[233,230,223];
+  if(blocked[k]===2)col=[150,150,158];else if(blocked[k])col=[205,200,190];
+  if(S.zone[k])col=ZONE[S.zone[k]].col.map(v=>Math.round(v*.45+233*.55));
+  const b=S.bld[k];if(b){const o=S.B.find(q=>q.id===b);col=o&&o.s?[150,140,120]:o?ZONE[o.z].col:col}
+  if(S.road[k])col=S.road[k]===2?[50,52,58]:[95,98,106];a[p]=col[0];a[p+1]=col[1];a[p+2]=col[2];a[p+3]=255}
+ x.putImageData(im,0,0);const t=document.createElement('canvas');t.width=148;t.height=112;const y=t.getContext('2d');y.imageSmoothingEnabled=true;y.drawImage(c,0,0,148,112);return t.toDataURL('image/png')}
+function metaOf(){return{sc:S.sc,day:S.day,pop:stat.pop||0,money:Math.round(S.money),over:S.over||null,ts:Date.now()}}
+let lastSave=0;function save(force){if(!S||(!force&&performance.now()-lastSave<2000))return false;lastSave=performance.now();
+ const L=slots();if(!slot){slot=newSlotId()}let m=L.find(q=>q.id===slot);if(!m){m={id:slot,name:SCEN[S.sc].n};L.unshift(m)}
+ const data=JSON.stringify(serialize());
+ try{localStorage.setItem(SLOT(slot),data)}catch(e){if(performance.now()-fullWarn>60000){fullWarn=performance.now();toast('Speicher im Browser voll. Lösche alte Spielstände unter „Spielstände“.')}return false}
+ Object.assign(m,metaOf(),{size:data.length});if(force||!m.thumb||performance.now()-lastThumb>30000){lastThumb=performance.now();try{m.thumb=thumb()}catch(e){}}
+ setSlots(L);try{localStorage.setItem(LAST,slot)}catch(e){}return true}
+function migrate(){// alter Einzelstand (v2/v3) wird einmalig zum ersten Eintrag
+ if(localStorage.getItem(IDX))return;const raw=localStorage.getItem(KEY)||localStorage.getItem(KEY2);if(!raw){setSlots([]);return}
+ try{const j=JSON.parse(raw),id=newSlotId();localStorage.setItem(SLOT(id),raw);setSlots([{id,name:'Mein Spiel',sc:j.sc||'frei',day:j.day||0,pop:0,money:j.money||0,ts:Date.now(),size:raw.length}]);localStorage.setItem(LAST,id);localStorage.removeItem(KEY);localStorage.removeItem(KEY2)}catch(e){setSlots([])}}
+function load(){try{migrate();const L=slots();if(!L.length)return false;let id=localStorage.getItem(LAST);if(!L.find(q=>q.id===id))id=L.slice().sort((a,b)=>b.ts-a.ts)[0].id;
+ const j=JSON.parse(localStorage.getItem(SLOT(id))||'null');if(!applyData(j))return false;slot=id;return true}catch(e){console.warn(e);return false}}
+function applyData(j){try{if(!j||(j.v!==2&&j.v!==3))return false;S=fresh();S.zone=unrle(j.zone,Uint8Array);S.metro=unrle(j.metro,Uint8Array);
  if(j.v===3){S.segs=j.segs.map(([v,f])=>{const p=[];for(let i=0;i<f.length;i+=2)p.push([f[i],f[i+1]]);return{v,p}});Object.assign(S,{sc:j.sc||'frei',ms:j.ms||0,ev:j.ev||null,over:j.over||null,trees:j.trees||[]})}
  else{const r=unrle(j.road,Uint8Array);for(let k=0;k<N;k++)if(r[k])S.segs.push({v:r[k],p:[[k%GW+.5,((k/GW)|0)+.5]]});S.sc='frei'}// alter Stand: Felder als Einzelstücke, freies Spiel
  rebuildRoad();
  for(const r of j.B){const b={id:r[0],i:r[3],j:r[4],w:r[5],h:r[6],ax:r[7],lvl:r[8],occ:r[9],age:r[10],happy:50,bad:0,ang:r[13]||0,bt:r[14]||0};if(r[2])b.s=r[2];else{b.z=r[1];b.side={di:r[11],dj:r[12],ax:r[7]};b.hh=[];const f=r[15];if(f)for(let i=0;i+2<f.length;i+=3)b.hh.push([f[i],f[i+1],f[i+2]]);else if(b.occ&&b.z<=2){const n=Math.min(unitsOf(b),Math.round(b.occ/2.8));if(n)b.hh.push([2,n,Math.floor(Math.random()*96)])}}S.B.push(b);for(const k of cellsOf(b))S.bld[k]=b.id}
- Object.assign(S,{money:j.money,day:j.day,tax:j.tax,log:j.log||[],hist:j.hist||[],flags:j.flags||{},nextId:j.nextId,out:j.out||0});return true}catch(e){console.warn(e);return false}}
+ Object.assign(S,{money:j.money,day:j.day,tax:j.tax,log:j.log||[],hist:j.hist||[],flags:j.flags||{},nextId:j.nextId,out:j.out||0,stars:j.stars||0});stat=j.stat||{};return true}catch(e){console.warn(e);return false}}
 // ---------- Hauptschleife ----------
 let last=performance.now(),acc=0,lastMonth=-1,tickAcc=0;
 function dayStep(trips){S.day+=1;for(const b of S.B)if(b.bt>0&&--b.bt===0){dirty.blds=1;if(b.s)dirty.cov=1}if(S.day%5===0)dirty.blds=1;tryGrow(demand());if(trips&&S.day%2===0)spawnTrips();
@@ -620,7 +684,7 @@ Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg
    map.addSource('lb',{type:'canvas',canvas:c,animate:false,coordinates:F.corners});map.addLayer({id:'lb',type:'raster',source:'lb',paint:{'raster-fade-duration':0,'raster-saturation':-.2}},'spiel')});
   const had=load();if(!had){S=fresh()}
   lastMonth=Math.floor(S.day/30);$('tax').value=S.tax;$('taxL').textContent=S.tax+' %';
-  initScene();buildUI();bind();setTool(null);setSpeed(1);connectivity();coverage();heights();month();$('load').remove();if(!had)chooser(false);requestAnimationFrame(frame)});
+  initScene();buildUI();bind();setTool(null);setSpeed(1);connectivity();coverage();heights();if(!had||stat.pop==null)month();else ui();$('load').remove();if(!had)chooser(false);requestAnimationFrame(frame)});
 }).catch(e=>{$('load').textContent='Spiel konnte nicht geladen werden.';console.error(e)});
-window.GS={ff:d=>fastForward(d),newGame:id=>startGame(id),get goals(){return goalState()},cellLL:(i,j)=>{const l=G2L((i+.5)*CS,(j+.5)*CS);return toLL(l[0],l[1])},select:b=>select(b),get map(){return map},get grp(){return grp},get S(){return S},get stat(){return stat},apply:(id,a,b,c)=>apply(TOOLS.find(t=>t.id===id),a,b,c),setSpeed,cars,blocked};
+window.GS={get slot(){return slot},slots:()=>slots(),save:()=>save(true),useSlot:id=>useSlot(id),saveDialog:()=>saveDialog(),ff:d=>fastForward(d),newGame:id=>startGame(id),get goals(){return goalState()},cellLL:(i,j)=>{const l=G2L((i+.5)*CS,(j+.5)*CS);return toLL(l[0],l[1])},select:b=>select(b),get map(){return map},get grp(){return grp},get S(){return S},get stat(){return stat},apply:(id,a,b,c)=>apply(TOOLS.find(t=>t.id===id),a,b,c),setSpeed,cars,blocked};
 })();
