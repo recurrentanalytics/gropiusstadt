@@ -9,8 +9,11 @@ const URL=process.env.URL||'http://localhost:8766/spiel.html',OUT=process.argv[2
  await p.screenshot({path:OUT+'/spiel_0.png'});
  await p.click('[data-sc=frei]');await p.evaluate(()=>GS.panels(true));
  const r=await p.evaluate(()=>{const G=window.GS,B=G.blocked,W=296,H=224;
-  // freie Spalte suchen, die vom Nordrand 120 Felder weit frei ist
-  let col=-1;for(let i=100;i<200&&col<0;i++){let ok=true;for(let j=H-1;j>H-130;j--)if(B[j*W+i]){ok=false;break}if(ok)col=i}
+  // Spalte suchen, die vom Nordrand 120 Felder weit frei ist und deren Baufeld (−40 … +75, 100 Zeilen) am freiesten ist.
+  // Seit dem Bestand 1959 (12.12.) sperren einzelne Häuser am Nordrand; die alte Suche (erste freie Spalte ab 100) fand nichts mehr.
+  let col=-1,bestF=-1;for(let i=45;i<W-80;i++){let ok=true;for(let j=H-1;j>H-130;j--)if(B[j*W+i]){ok=false;break}if(!ok)continue;
+   let f=0;for(let j=H-100;j<H;j++)for(let x=i-40;x<=i+75;x++)if(!B[j*W+x])f++;if(f>bestF){bestF=f;col=i}}
+  if(col<0)return{col}
   const j0=H-1,j1=H-120;G.apply('road2',[col,j0],[col,j1]);
   for(let k=0;k<4;k++){const j=H-20-k*20;G.apply('road1',[col-40,j],[col+40,j])}
   G.apply('z2',[col-40,H-17],[col-1,H-100]);G.apply('z1',[col+1,H-17],[col+40,H-60]);G.apply('z3',[col+1,H-61],[col+20,H-100]);G.apply('z4',[col+21,H-61],[col+40,H-100]);
@@ -18,11 +21,12 @@ const URL=process.env.URL||'http://localhost:8766/spiel.html',OUT=process.argv[2
   G.apply('metro',[col-2,H-1],[col-2,H-45]);G.apply('s_bahnhof',[col-2,H-42],[col-2,H-42]);
   G.apply('curve1',[col+40,H-20],[col+75,H-80],[col+75,H-20]);G.apply('road1',[col+40,H-40],[col+70,H-60]);
   G.setSpeed(6);return{col,B:G.S.B.map(b=>b.s),money:G.S.money}});
- console.log('gebaut',r);
- await p.evaluate(c=>{const ll=window.GS;},r.col);
- await p.waitForTimeout(40000);
+ console.log('gebaut',r);if(r.col<0)errs.push('keine freie Spalte gefunden');if(!r.B||r.B.length<4)errs.push('zu wenig gebaut: '+(r.B||[]).length);
+ // Bei Software-Grafik (SWIFT) schafft Tempo 6 nur wenige Spieltage je Sekunde. Deshalb zuerst 18 Monate ohne Zeichnen vorrechnen (GS.ff), dann 20 s echt laufen lassen.
+ const t0=Date.now();await p.evaluate(()=>GS.ff(540));console.log('GS.ff(540):',Date.now()-t0,'ms');
+ await p.waitForTimeout(20000);
  const s=await p.evaluate(()=>({day:GS.S.day,B:GS.S.B.length,pop:GS.stat.pop,jobs:(GS.stat.jobsShop||0)+(GS.stat.jobsOffice||0),money:Math.round(GS.S.money),cars:GS.cars.length,lv:GS.S.B.map(b=>b.lvl).reduce((a,v)=>a+v,0)}));
- console.log('nach 40 s',s);
+ console.log('nach 18 Monaten + 20 s',s);if(s.pop<1000)errs.push('zu wenig Einwohner: '+s.pop);
  await p.screenshot({path:OUT+'/spiel_a.png'});
  await p.evaluate(()=>{const m=GS.map;m.jumpTo({center:m.unproject([560,330]),zoom:17.2,pitch:60,bearing:20})});await p.waitForTimeout(1500);
  await p.mouse.click(700,500);await p.waitForTimeout(500);await p.screenshot({path:OUT+'/spiel_b.png'});

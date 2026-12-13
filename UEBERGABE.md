@@ -1,6 +1,8 @@
 # Übergabe: Gropiusstadt – digitaler Zwilling
 
-Stand: 10. Dezember 2026. Diese Notiz soll reichen, um ohne den bisherigen Chat weiterzuarbeiten.
+Stand: 13. Dezember 2026. Diese Notiz soll reichen, um ohne den bisherigen Chat weiterzuarbeiten.
+
+**Kurz:** Der digitale Zwilling (`app/index.html`) ist seit dem 10. Dezember im Wesentlichen fertig und läuft auf GitHub Pages. Seit dem 12. Dezember ging fast alle Arbeit in den Spielmodus (`app/spiel.html`, Abschnitt 10). Er hat 16 Ausbaustufen, beide Spieltests laufen ohne Fehler (Stand 13. Dezember). Offene Punkte stehen gesammelt in Abschnitt 6.
 
 ## 1. Worum es geht
 
@@ -12,6 +14,7 @@ Ein 3D-Kartentool für die Berliner Großsiedlung Gropiusstadt. Man erkundet den
 - Sonne und Schatten für jeden Tag und jede Uhrzeit, Sonnenstunden am Boden, Tageslauf-Animation
 - Einwohnerdichte 2025 und Bäume aus dem Baumkataster
 - Live-Lage: Wetter, BVG-Fahrzeuge, U-Bahn-Abfahrten, Baustellen, Luftqualität
+- Dazu ein Städtebau-Spiel auf dem Luftbild von 1959 (`app/spiel.html`, Abschnitt 10). Es ist ausdrücklich nicht historisch.
 
 Öffentlich auf GitHub Pages: https://recurrentanalytics.github.io/gropiusstadt/ (Stand von `main`, siehe Abschnitt 8).
 
@@ -238,8 +241,13 @@ Danach die Ausgaben aus `full/out/` nach `app/` kopieren:
    - 1959: Südbilder mit mehr Passpunkten (`pipeline/state/gcp`) neu versuchen.
 5. **Archivanfragen** (TAC-Pläne 1960/61, Bauakten): Entwürfe in `docs/`. Abschicken nur durch die Nutzenden.
 6. ~~**Leistung.**~~ Am 10. Dezember 2026 umgesetzt: Die Seite lädt nach Detailstufe. Karte und Luftbild stehen sofort, dann Blöcke aus `buildings.geojson`, dann ersetzen die LoD2-Dachformen die Blöcke, dann kommen Bäume, Einwohnerblöcke und Live-Daten. `lod2geom.json` ist unverändert 6,3 MB groß (über GitHub Pages gzip-komprimiert etwa 1,5 MB), blockiert aber den Start nicht mehr. Offen: Die fünf Luftbilder sind zusammen etwa 8 MB; sie werden nach dem Start nachgeladen.
-7. **Ideen für später**, nicht begonnen:
-   - Gelände (DGM1 Berlin) statt ebener Fläche, dann stimmen auch Schatten an Hängen.
+7. **Spielmodus** (Stand 13. Dezember, Einzelheiten in Abschnitt 10):
+   - Durchspielen von Hand, vor allem die Aufgaben „Wohnungsnot“ und „Wie es kam“ bis zum Endbildschirm. Die Tests bauen nur per Testschnittstelle und rechnen vor, sie prüfen nicht, ob die Aufgaben schaffbar und ausgewogen sind.
+   - Leistung bei großen Städten (über 30.000 Einwohner) mit allen Neuerungen vom 13. Dezember (Fußgänger, Ampeln, Wetterteilchen) messen. Gemessen wurde zuletzt am 12. Dezember, vor diesen Neuerungen.
+   - Handy-Ansicht des Spiels nach den Leisten-Änderungen vom 13. Dezember nicht neu geprüft.
+   - Straßenblick bei Nacht: Bäume in Kameranähe erscheinen als große schwarze Flächen (Bildschirmfoto `s2_strasse.png` aus `spiel2.js`). Nicht weiter untersucht.
+8. **Ideen für später**, nicht begonnen:
+   - Gelände (DGM1 Berlin) statt ebener Fläche im Zwilling, dann stimmen auch Schatten an Hängen. Im Spiel gibt es das DGM seit dem 13. Dezember nur als Ansicht „Gelände (heute)“, siehe Abschnitt 10.
    - `three.min.js` r158 meldet sich als veraltet; ein Umstieg auf ES-Module wäre fällig, sobald das Artifact keine Rolle mehr spielt.
 
 ## 7. Bekannte Eigenheiten
@@ -252,6 +260,8 @@ Danach die Ausgaben aus `full/out/` nach `app/` kopieren:
 - Persistenter Kartenrand: `map.setPadding(padO())` hält die Bildmitte in der freien Fläche zwischen den Tafeln. Kameraaufrufe geben deshalb kein eigenes `padding` für die Tafeln mit.
 - Artifact-Hosting liefert keine `.bin`-Dateien aus. Binärdaten deshalb immer als base64 in JSON.
 - Beim Veröffentlichen: `publish_files` mit `base_version` der Live-Version. Nur geänderte Dateien senden; die übrigen bleiben erhalten.
+- `pipeline/scripts/claims.py` stammt aus der Pilotphase und nutzt alte IDs. Maßgeblich ist `app/claims.json`.
+- Den Zustand der GitHub Actions kann eine Claude-Sitzung nur mit API-Zugriff auf das Repo sehen. Am 13.12. war er nicht prüfbar. Ob die Live-Daten laufen, unter Actions nachsehen.
 
 ## 8. GitHub Pages und laufende Live-Daten (seit 10. Dezember 2026)
 
@@ -351,9 +361,17 @@ Ein Städtebau-Spiel auf dem Luftbild von 1959, erreichbar über den magentafarb
   - *Rückblick*: Zeitraffer nach Baudatum (`b.d0`, `seg.d`), wahlweise mit echter Bebauung des jeweiligen Jahres als Umriss. Abriss von Häusern von 1959 hat kein Datum und zeigt sich gleich.
   - *Kamera*: Straße (Augenhöhe, `maxPitch` 85) und Rundflug.
   - *Stufen und Erfolge* im Reiter Stadt (`ACH`).
-- **Testschnittstelle:** `window.GS` (`apply(werkzeug, [i,j], [i,j])`, `setSpeed`, `select`, `cellLL`, `map`, `S`, `stat`).
-- **Test:** `pipeline/scripts/spiel1.js [Ausgabeordner]` (Server auf 8766, `SWIFT=1`): baut eine kleine Siedlung, lässt 40 s laufen, zieht eine Straße mit der Maus, klickt ein Gebäude an. Am 12.12. bestanden: rund 180 Gebäude, 6.000–10.000 Einwohner nach anderthalb Spieljahren, keine Fehler.
-- **Ideen für später:** Bezirke mit eigenen Regeln, Szenarien („Baue 15.000 Wohnungen bis 1975“), Vergleichsansicht mit der echten Bebauung als Umriss.
+- **Seit 13.12. (sechzehnter Stand, Tests und Kopfleiste):**
+  - *Tests*: Bei `spiel1.js` fand die Spaltensuche seit dem Bestand 1959 (zehnter Stand) keine freie Spalte mehr (`col: -1`). Der Test baute deshalb fast nichts und meldete trotzdem „keine Fehler“. Neu sucht er zwischen Spalte 45 und 216 die Spalte mit dem freiesten Baufeld; das ist derzeit Spalte 80. Er rechnet 18 Monate mit `GS.ff(540)` vor und lässt dann 20 s laufen. Er schlägt fehl bei weniger als 4 Bauten oder weniger als 1.000 Einwohnern.
+  - Neuer Test `pipeline/scripts/spiel2.js` für die Stände 13 bis 15: Rückgängig/Wiederholen, Aufwerten, Ampel, Bezirk, Fläche prüfen, Planer, Kalenderdatum, Tageswetter, Tempo 1 mit Uhrzeit, alle 21 Ansichten, Link teilen und wieder lesen (auch kaputter Link), Spielstand, Rückblick, Rundflug, Straßenblick und Blickwinkel. Bildschirmfotos `s2_*.png`.
+  - *Behoben*: `GS.apply('sig', …)` buchte 60.000 DM ab und setzte keine Ampel, weil `apply()` keinen Zweig für Ampeln hatte und `planFor()` sie nicht kennt. Jetzt geht `apply()` für Ampeln direkt zu `sigClick()`, wie ein Klick. Nur die Testschnittstelle war betroffen.
+  - *Kopfleiste*: Sie brach bei 1280 und 1366 px immer um und bei 1440 px mit Uhrzeit (Tempo 1 und 2); der Knopf „Stadt“ rutschte in eine zweite Zeile. Ab 1200 px ist sie jetzt einzeilig (`flex-wrap:nowrap`): statt umzubrechen schrumpft die Wetterangabe mit „…“, dann das Ziel. Datum und Tempo schrumpfen nicht. Der volle Wettertext steht im `title`. Der Titel „Gropiusstadt planen“ erscheint erst ab 1761 px (vorher 1561). Unter 1200 px darf sie weiter zweizeilig sein. Geprüft bei 1200, 1280, 1366, 1440, 1536, 1600, 1680, 1760, 1800 und 1920 px.
+- **Testschnittstelle:** `window.GS` (`apply(werkzeug, [i,j], [i,j])`, `setSpeed`, `select`, `cellLL`, `map`, `S`, `stat`, `ff(tage)`, `undo(zurück)`, `planer(an)`, `replay(echt)`, `fly()`, `cam(name)`, `setView(name)`, `shareLink(name)`, `readShare(hash)`, `save()`, `slots()`, `dateTxt()`).
+- **Tests** (Server in `app/` auf 8766, mit `SWIFT=1` für Software-Grafik):
+  - `pipeline/scripts/spiel1.js [Ausgabeordner]`: baut eine kleine Siedlung, rechnet 18 Monate vor, lässt 20 s laufen, zieht eine Straße mit der Maus, klickt ein Gebäude an. Am 13.12. bestanden: etwa 140 Gebäude, etwa 3.750 Einwohner, U-Bahn angeschlossen, keine Fehler.
+  - `pipeline/scripts/spiel2.js [Ausgabeordner]`: Neuerungen vom 13.12., siehe sechzehnter Stand. Am 13.12. bestanden, alle 21 Prüfungen, keine Fehler.
+  - Achtung bei Software-Grafik: Je Bild rechnet das Spiel höchstens 6 Tage (`frame`). Tempo 6 schafft deshalb im Test nur etwa 3 Spieltage pro Sekunde statt 28. Für lange Läufe `GS.ff()` nehmen. Bei Tempo 1 und 2 springt der Spieltag erst nach 40 bzw. 8 s; dort die Uhrzeit in `GS.dateTxt()` prüfen.
+- **Ideen für später:** Bezirke, Szenarien und Vergleich mit der echten Bebauung sind umgesetzt (Stände 6, 13 und 15). Offenes steht in Abschnitt 6, Punkt 7.
 
 **Passpunkt-Seite `app/werkzeug/passpunkte.html`** (nicht verlinkt, `noindex`): links das Luftbild 1953_22_7_9 (Ausschnitt ab Rohzeile 4300, halbe Auflösung, `werkzeug/lb1953_7_9.jpg`), rechts Orthofoto 2025 / Luftbild 1959 / 1969. Paare per Klick, ab 4 Paaren Homographie mit Vorhersage des Partnerpunkts, Kreuzprobe je Paar, Umriss des Spielfelds im 1953er-Bild. Ausgabe JSON `[[spalte_roh, zeile_roh, ost, nord], …]` zum Einfügen in den Chat. Seit 12.12. (zweite Fassung): Modell ist ein Polynom statt einer Homographie (affin → + c², c·r ab 7 Paaren → dritte Ordnung ab 12), weil 1953_22_7_9 ein Panoramabild ist. Kreuzprobe je Paar; rot nur, wenn das Paar ohne sich schlecht vorhergesagt wird und auch im Gesamtmodell absteht. Rechts schraffiert: Lücken von `lb_1959.jpg`, Zähler für Paare im Norden und Süden. Erste Einsendung (7 Paare, alle im mittleren Band an der Baumreihe) war widersprüchlich: Kreuzprobe 60–590 m, paarweise Maßstäbe 0,28–0,76 m/px; geführte Kachelsuche ab diesen Paaren lief auseinander. Nicht verwendet. Damit wird das Bild 1953 entzerrt und füllt die Lücken von `lb_1959.jpg` (gekennzeichnet).
 

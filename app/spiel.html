@@ -181,7 +181,7 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
 .spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(0,0,0,.15);border-top-color:var(--spec);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 #sel{top:calc(var(--topH,58px) + 18px);border-radius:var(--r);z-index:4}
 .dlgBox{border-radius:20px}
-@media (max-width:1560px){#top h1{display:none}}@media (max-width:1250px){.kpis .hideS{display:none}}@media (max-width:1500px){.clock small{display:none}}
+@media (max-width:1760px){#top h1{display:none}}@media (max-width:1250px){.kpis .hideS{display:none}}@media (max-width:1500px){.clock small{display:none}}
 @media (max-width:900px){
  #top{gap:6px 10px;padding:6px 8px}.badge{font-size:10px;padding:2px 7px}.hideS{display:none!important}.clock{border:0;padding:0}.clock .kv b{min-width:0;font-size:14px}.kv .ic{display:none}#dem{display:none}
  body.pc #tools{display:none!important}#tools button{min-width:140px;padding:6px 8px 6px 6px;grid-template-columns:26px 1fr;column-gap:7px}#tools .tsw{width:26px;height:26px;border-radius:7px}
@@ -225,6 +225,10 @@ body.planer #viewBox{display:none}
 @media (max-width:1500px){#speed button[data-s]:not([data-s="0"]){width:20px}#top a.back span{display:none}#top{column-gap:10px!important}.clock #date{min-width:136px}}
 @media (min-width:901px) and (max-width:1350px){#cats button{min-width:42px;font-size:0;gap:0}#cats button .ic{margin:0}#dem{display:none}}
 @media (max-width:1250px){.planbtn{padding:6px 9px}.planbtn .ic{display:none}}
+/* Ab 1200 px bleibt die Kopfleiste einzeilig: statt umzubrechen schrumpft die Wetterangabe (mit …), dann das Ziel. Der Tageswert steht vollständig im title. */
+@media (min-width:1200px){#top{flex-wrap:nowrap}#top>*{flex-shrink:0}#top>.sp{flex-shrink:1;min-width:0}
+ #top>.clock{flex-shrink:1;min-width:0}.clock>*{flex-shrink:0}.clock>.wx{flex-shrink:1;min-width:40px}.clock .wx b{display:block;max-width:230px}
+ #goalChip{flex-shrink:1;min-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 </style>
 </head>
 <body>

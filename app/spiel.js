@@ -239,7 +239,8 @@ function fitServ0(s,c){const rotd=tool&&tool.rot;const w=rotd?s.d:s.w,d=rotd?s.w
  for(let j=j0-1;j<=j0+d;j++)for(let i=i0-1;i<=i0+w;i++){if((i<i0||i>=i0+w)!==(j<j0||j>=j0+d)||(i<i0||i>=i0+w)&&(j<j0||j>=j0+d))if(inG(i,j)&&S.road[idx(i,j)])road=true}
  if(s.metro){let m=false;for(const[i,j]of cells)if(S.metro[idx(i,j)])m=true;if(!m)ok=false}
  if(!road)ok=false;cells.forEach(c=>c[2]=c[2]&&ok);return{cells,i0,j0,w,d,ok,road}}
-function apply(t,a,b,c){if(!t||!unlocked(t.id)){toast('Noch nicht freigeschaltet.');return}const p=planFor(t,a,b,c);if(!p||!p.ok){if(t.k==='up')toast('Kein passender Straßenabschnitt'+(t.v===-1?' (Straßen mit Straßenbahngleis bleiben Hauptstraßen).':'.'));else if(t.k==='serv')toast(SERV[t.v].metro?'U-Bahnhof braucht einen U-Bahn-Tunnel darunter und eine Straße daneben.':'Braucht freie Fläche und eine Straße am Rand.');return}
+function apply(t,a,b,c){if(!t||!unlocked(t.id)){toast('Noch nicht freigeschaltet.');return}if(t.k==='sig'){sigClick(a);return}// Ampel wie per Klick; sonst Kosten ohne Ampel
+ const p=planFor(t,a,b,c);if(!p||!p.ok){if(t.k==='up')toast('Kein passender Straßenabschnitt'+(t.v===-1?' (Straßen mit Straßenbahngleis bleiben Hauptstraßen).':'.'));else if(t.k==='serv')toast(SERV[t.v].metro?'U-Bahnhof braucht einen U-Bahn-Tunnel darunter und eine Straße daneben.':'Braucht freie Fläche und eine Straße am Rand.');return}
  const NS=t.k==='pruef';if(!NS)undoPush();if(p.cost&&!pay(p.cost)){if(!NS)undoPop();return}
  if(t.k==='pruef'){analyse(a,b);return}
  if(t.k==='up'){for(const n of p.segs)S.segs[n].v=p.to;rebuildRoad();dirty.cov=1;toast(p.segs.length+(p.segs.length>1?' Abschnitte ':' Abschnitt ')+(p.to===2?'zur Hauptstraße aufgewertet.':'zur Straße abgestuft.'));undoPost();sound();return}
@@ -614,7 +615,7 @@ function cloudF(){if(!seasOn)return 0;const w=wxDay();return w&&w.cloud!=null?Ma
 function precip(){if(!seasOn)return null;const w=wxDay();if(!w||!(w.rain>=.3))return null;const sn=w.form===7||(w.form===4||w.form===0)&&w.t<=0,mix=w.form===8;return{n:Math.min(1,w.rain/12),snow:sn,mix}}
 function wxUI(){const e=$('wxBox');if(!e)return;const w=seasOn&&wxDay();if(!w){e.hidden=true;return}e.hidden=false;
  const p=precip(),c=w.cloud;const sky=p?(p.snow?'Schneefall':p.mix?'Schneeregen':'Regen')+` ${w.rain.toLocaleString('de-DE',{maximumFractionDigits:1})} mm`:c==null?'':c<2?'heiter':c<5?'wolkig':c<7?'stark bewölkt':'bedeckt';
- $('wx').textContent=`${Math.round(w.t)} °C · ${sky}${w.snow>0?` · ${w.snow} cm Schnee`:''}${frostDay()?' · Frost, Bau ruht':''}`;e.title=`Echter Tageswert vom ${w.date.toLocaleDateString('de-DE',{timeZone:'UTC'})}: DWD, Station Berlin-Tempelhof (CC BY 4.0). Mittel ${w.t.toLocaleString('de-DE')} °C, max ${w.tx.toLocaleString('de-DE')} °C, min ${w.tn.toLocaleString('de-DE')} °C, Bedeckung ${c} Achtel. Niederschlag zeigt das Spiel den ganzen Tag lang, auch wenn er nur kurz fiel.`}
+ const wt=`${Math.round(w.t)} °C · ${sky}${w.snow>0?` · ${w.snow} cm Schnee`:''}${frostDay()?' · Frost, Bau ruht':''}`;$('wx').textContent=wt;e.title=`${wt}. Echter Tageswert vom ${w.date.toLocaleDateString('de-DE',{timeZone:'UTC'})}: DWD, Station Berlin-Tempelhof (CC BY 4.0). Mittel ${w.t.toLocaleString('de-DE')} °C, max ${w.tx.toLocaleString('de-DE')} °C, min ${w.tn.toLocaleString('de-DE')} °C, Bedeckung ${c} Achtel. Niederschlag zeigt das Spiel den ganzen Tag lang, auch wenn er nur kurz fiel.`}
 // Niederschlag als Teilchen über der Karte
 const WXP=[];let wxLast='';
 function wxDraw(dt){const cv=$('wxc');if(!cv)return;const p=precip(),key=p?JSON.stringify(p):'';if(!p&&!WXP.length&&wxLast===''){return}wxLast=key;
