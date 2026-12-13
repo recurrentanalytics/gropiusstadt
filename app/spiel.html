@@ -148,6 +148,7 @@ body:not(.pc) #side{display:none!important}#pTog{display:inline-flex!important;a
 body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var(--ink)}
 .kv small i{font-style:normal;margin-left:4px;font-weight:600}
 #viewBox.vnorm #legend{display:none}
+#sndBtn .w{display:none}#sndBtn[aria-pressed=true] .w{display:inline}#sndBtn[aria-pressed=true] .m{display:none}#sndBtn[aria-pressed=true]{color:var(--ink)}
 #nav{right:10px!important;top:auto!important;bottom:34px!important;transform:none!important;flex-direction:row!important;padding:4px!important}
 #nav .nsep{width:1px!important;height:24px!important;margin:0 3px!important}
 #nav button.pv{width:42px}
@@ -259,6 +260,9 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
   <p>Die Häuser von 1959 sind die Grundrisse aus ALKIS (heutiger Stand), hochgezogen auf ihre Geschosszahl, ohne echte Fassaden. Welche 1959 schon standen, ist teils belegt (Baujahr bis 1959 aus Luftbild-Datierung oder Denkmalliste), meist aber aus dem Luftbild von 1959 geschätzt: Wo das Baujahr unsicher ist, zählt ein kleines oder niedriges Haus als Bestand, wenn das Luftbild an der Stelle Bebauung zeigt. Häuser, die damals standen und später abgerissen wurden, fehlen, weil ALKIS sie nicht mehr kennt.</p>
   <p>Echt sind die Luftbilder von 1959 und 1969, die Grundrisse der Häuser, die Umrisse in der Ansicht „Echte Bebauung“ samt ihren Baujahr-Zeiträumen und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
   <p>Die Einfärbung des Luftbilds (Acker gelblich bis braun, Gärten und Siedlung hellgrün, Bäume und Wald dunkelgrün) ist eine Deutung: geschätzt aus Helligkeit und Körnung des Schwarz-Weiß-Bildes, nicht aus Quellen. Wie es 1959 wirklich aussah, zeigt sie nicht; sie hilft nur, Flächen zu unterscheiden. Abschalten im Feld „Ansicht“.</p>
+  <p>Die Bäume von 1959 sind ebenfalls eine Deutung: dunkle, runde Flecken im Luftbild gelten als Baumkrone (rund 15.600), dichte Gehölze sind auf einem 8-m-Raster ergänzt. Höhe aus der Kronengröße geschätzt. Hecken oder Schatten können darunter sein, einzelne Bäume fehlen. Wo du baust, verschwinden sie; die Planierraupe räumt sie ab. Abschalten im Feld „Ansicht“.</p>
+  <p>Tageszeit, Schnee im Januar und Februar, kahle Bäume im Winter, Fußgänger, Wartende an Haltestellen, Baustellen mit Grube, Rohbau und Kran sowie die Geräusche sind Spielbild, kein Abbild. Die Geräusche werden im Browser erzeugt (Taste <kbd>M</kbd>).</p>
+  <p>„Wie es kam“ misst deine Geschossfläche (Grundfläche × Geschosse) an den heutigen ALKIS-Gebäuden im Feld, die nach unseren Daten bis Ende 1975 sicher gebaut waren. Unsicher datierte Häuser zählen nicht.</p>
   <p>Straßennamen stehen nur an Straßen, an denen mindestens zwei Häuser mit belegtem Baujahr bis 1959 stehen; so ist gesichert, dass es die Straße damals gab. Es sind die heutigen Namen aus dem Berliner Straßennetz (Detailnetz), 1959 können manche anders geheißen haben. Ortsteile (Britz, Buckow, Rudow) mit heutigen Grenzen aus ALKIS; die Gropiusstadt ist nicht beschriftet, weil es sie 1960 noch nicht gab. Ein- und ausschalten im Feld „Ansicht“.</p>
   <p>Alles andere ist Spiel: Aufgaben, Stufen, Ereignisse, Haushalte und Lebensphasen, Kosten, Steuern, Nachfrage, Bauformen, Zufriedenheit und Verkehr sind ausgedacht und sagen nichts über die echte Planung der Gropiusstadt. Die echte Bebauung zeigt die Karte.</p></details>
   </section>
@@ -287,6 +291,7 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
  <button type="button" data-n="nn" title="Gerade ausrichten (am Spielfeld)" aria-label="Gerade ausrichten"><svg class="ic cmp" viewBox="0 0 24 24"><path d="M12 3l4 9h-8z" fill="#d6463a" stroke="#d6463a"/><path d="M12 21l-4-9h8z"/></svg></button>
  <button type="button" data-n="rr" title="Nach rechts drehen (E, gedrückt halten)" aria-label="Nach rechts drehen"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg></button>
  <i class="nsep"></i>
+ <button type="button" id="sndBtn" aria-pressed="false" title="Geräusche an oder aus (M)" aria-label="Geräusche"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="m" d="M16 9l6 6M22 9l-6 6"/></svg></button>
  <button type="button" data-n="hh" title="Steuerung" aria-label="Steuerung anzeigen"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg></button>
 </div>
 <div id="navHelp" class="glass" hidden><button type="button" class="x" data-close aria-label="Schließen">×</button><h3>Steuerung</h3>
@@ -297,8 +302,9 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
  <dt>Kippen</dt><dd>rechte Maustaste ziehen (hoch/runter) · <kbd>T</kbd><kbd>G</kbd> halten</dd>
  <dt>Schneller</dt><dd><kbd>Umschalt</kbd> dazu halten</dd>
  <dt>Bauen</dt><dd>Werkzeug unten wählen, ziehen oder klicken · <kbd>Esc</kbd> beendet</dd>
- <dt>Zeit</dt><dd><kbd>Leertaste</kbd> Pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tempo</dd></dl>
- <p class="src">Quellen: Luftbild 1959, Ränder 1969, Orthofoto, ALKIS, Detailnetz: Geoportal Berlin, DL-DE-Zero 2.0. Einfärbung des Luftbilds: Deutung aus Helligkeit und Körnung, nicht historisch.</p></div>
+ <dt>Zeit</dt><dd><kbd>Leertaste</kbd> Pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tempo</dd>
+ <dt>Geräusche</dt><dd><kbd>M</kbd> oder Lautsprecher-Knopf (im Browser erzeugt, keine Aufnahmen)</dd></dl>
+ <p class="src">Quellen: Luftbild 1959, Ränder 1969, Orthofoto, ALKIS, Detailnetz: Geoportal Berlin, DL-DE-Zero 2.0. Einfärbung und Bäume 1959: Deutung aus dem Luftbild, nicht historisch.</p></div>
 <div id="vign"></div>
 <div id="tip" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
