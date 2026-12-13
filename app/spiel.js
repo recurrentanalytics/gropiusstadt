@@ -547,15 +547,16 @@ function drawBlds(){let n=0,nr=0;const st=mBld.geometry.attributes.aStyle;
  mBld.count=n;mBld.instanceMatrix.needsUpdate=true;mBld.instanceColor.needsUpdate=true}
 const LOTC={garten:[104,140,72,150],rasen:[118,158,86,140],pflaster:[168,166,158,150],park:[96,148,70,175],hof:[184,176,158,150]};
 const OVL={baum:[60,130,60],schule:[217,180,74],kita:[232,160,184],park:[79,154,74],heiz:[230,120,60],feuer:[184,70,60],bahnhof:[47,111,214],laden:[70,130,240],bus:[19,138,126]};
-function drawZones(){const kinds=new Map();for(const b of S.B)kinds.set(b.id,b.s?b.s==='park'?'park':b.s==='schule'||b.s==='kita'?'hof':'pflaster':b.z===1?'garten':b.z===2?'rasen':'pflaster');const show=view!=='normal'&&view!=='verkehr'&&view!=='glueck'&&view!=='ubahn'&&view!=='hh'&&view!=='echt'&&view!=='gelaende'?view:null;
+function drawZones(){const kinds=new Map();for(const b of S.B)kinds.set(b.id,b.s?b.s==='park'?'park':b.s==='schule'||b.s==='kita'?'hof':'pflaster':b.z===1?'garten':b.z===2?'rasen':'pflaster');const show=view!=='normal'&&view!=='verkehr'&&view!=='glueck'&&view!=='ubahn'&&view!=='hh'&&view!=='echt'&&view!=='gelaende'&&view!=='plan'?view:null;const plan=view==='plan';let fA=0,fB=0,bA=0;
  for(let k=0;k<N;k++){const p=k*4;let r=0,g=0,b=0,a=0;
-  if(blocked[k]===2){r=60;g=60;b=70;a=150}
+  if(blocked[k]===2){r=60;g=60;b=70;a=plan?90:40}
+  else if(plan&&!S.bld[k]&&!S.zone[k]){if(S.road[k]){r=38;g=40;b=46;a=210}else if(blocked[k]===1){r=150;g=112;b=84;a=190;bA++}else if(conn.length&&roadSideAny(k)){r=70;g=200;b=115;a=150;fA++}else{r=226;g=236;b=214;a=120;fB++}}
   else if(show){const v=cov[show==='ubahnr'?'bahnhof':show][k];if(v){[r,g,b]=OVL[show==='ubahnr'?'bahnhof':show];a=Math.round(v*.55)}}
   else if(view==='ubahn'){const v=cov.bahnhof[k];if(v){[r,g,b]=OVL.bahnhof;a=Math.round(v*.45)}}
   else if(S.bld[k]){const bb=kinds.get(S.bld[k])||'pflaster';[r,g,b,a]=LOTC[bb]}
   else if(S.zone[k]){[r,g,b]=ZONE[S.zone[k]].col;a=conn.length&&roadSideAny(k)?120:70}
   else if(bestCell[k]&&!blocked[k]&&!S.road[k]){r=128;g=112;b=88;a=130}// Abrissfläche
-  zData[p]=r;zData[p+1]=g;zData[p+2]=b;zData[p+3]=a}zTex.needsUpdate=true}
+  zData[p]=r;zData[p+1]=g;zData[p+2]=b;zData[p+3]=a}zTex.needsUpdate=true;if(plan){PLAN={fA,fB,bA};legend()}gridUpd()}
 function roadSideAny(k){const i=k%GW,j=(k/GW)|0;for(let d=-3;d<=3;d++){for(const[ii,jj]of[[i+d,j],[i,j+d]])if(inG(ii,jj)&&S.road[idx(ii,jj)]&&conn[idx(ii,jj)])return true}return false}
 const cxy=k=>[(k%GW+.5)*CS,(((k/GW)|0)+.5)*CS];
 function drawCars(){let n=0;for(const o of cars){if(o.k>=o.p.length-1)continue;const P=o.p,L=P.length-1,s=o.k+o.t+.5,j=Math.min(L,Math.floor(s)),u=s-j;
@@ -594,16 +595,39 @@ const NIGHT={value:0},SNOW={value:0};let hemi=null,todMode='tag',todT=.55,seasOn
 const TOD={tag:.55,abend:.73,nacht:.95};
 function nightF(){return NIGHT.value}
 function setTod(m){todMode=m;if(TOD[m]!=null)todT=TOD[m];applyLight(1);document.querySelectorAll('[data-tod]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tod===m))}
-function setSeason(v){seasOn=v;applyLight(1);drawOld(1);dirty.blds=1;const b=document.querySelector('[data-seas]');if(b)b.setAttribute('aria-pressed',v)}
-function snowF(){if(!seasOn||!S)return 0;const d=dateOf(S.day);return d.m===0||d.m===1?1:d.m===11&&d.day>15?.5:d.m===2&&d.day<10?.5:0}
+function setSeason(v){seasOn=v;applyLight(1);wxUI();drawOld(1);dirty.blds=1;const b=document.querySelector('[data-seas]');if(b)b.setAttribute('aria-pressed',v)}
+// Echtes Wetter: DWD-Tageswerte Berlin-Tempelhof 1960–1999 (app/wetter.json, pipeline/scripts/wetter.py). Spieltag → Kalendertag (Spielmonat hat 30 Tage).
+let WX=null;
+function wxDay(){if(!WX||!S)return null;const d=dateOf(S.day),dim=new Date(d.y,d.m+1,0).getDate(),t=Date.UTC(d.y,d.m,Math.min(d.day,dim)),k=Math.round((t-Date.UTC(1960,0,1))/864e5);if(k<0||k>=WX.tage)return null;
+ const g=f=>WX[f][k];return{k,date:new Date(t),snow:g('schnee_cm'),rain:g('nied_mm10')/10,form:g('form'),cloud:g('wolken8'),sun:g('sonne_h10'),t:g('tmit10')/10,tx:g('tmax10')/10,tn:g('tmin10')/10}}
+function snowF(){if(!seasOn||!S)return 0;const w=wxDay();if(w)return w.snow>0?Math.min(1,.45+w.snow/12):0;const d=dateOf(S.day);return d.m===0||d.m===1?1:d.m===11&&d.day>15?.5:d.m===2&&d.day<10?.5:0}
+function cloudF(){if(!seasOn)return 0;const w=wxDay();return w&&w.cloud!=null?Math.max(0,Math.min(1,w.cloud/8)):0}
+function precip(){if(!seasOn)return null;const w=wxDay();if(!w||!(w.rain>=.3))return null;const sn=w.form===7||(w.form===4||w.form===0)&&w.t<=0,mix=w.form===8;return{n:Math.min(1,w.rain/12),snow:sn,mix}}
+function wxUI(){const e=$('wxBox');if(!e)return;const w=seasOn&&wxDay();if(!w){e.hidden=true;return}e.hidden=false;
+ const p=precip(),c=w.cloud;const sky=p?(p.snow?'Schneefall':p.mix?'Schneeregen':'Regen')+` ${w.rain.toLocaleString('de-DE',{maximumFractionDigits:1})} mm`:c==null?'':c<2?'heiter':c<5?'wolkig':c<7?'stark bewölkt':'bedeckt';
+ $('wx').textContent=`${Math.round(w.t)} °C · ${sky}${w.snow>0?` · ${w.snow} cm Schnee`:''}`;e.title=`Echter Tageswert vom ${w.date.toLocaleDateString('de-DE',{timeZone:'UTC'})}: DWD, Station Berlin-Tempelhof (CC BY 4.0). Mittel ${w.t.toLocaleString('de-DE')} °C, max ${w.tx.toLocaleString('de-DE')} °C, min ${w.tn.toLocaleString('de-DE')} °C, Bedeckung ${c} Achtel. Niederschlag zeigt das Spiel den ganzen Tag lang, auch wenn er nur kurz fiel.`}
+// Niederschlag als Teilchen über der Karte
+const WXP=[];let wxLast='';
+function wxDraw(dt){const cv=$('wxc');if(!cv)return;const p=precip(),key=p?JSON.stringify(p):'';if(!p&&!WXP.length&&wxLast===''){return}wxLast=key;
+ const W=innerWidth,H=innerHeight;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}const x=cv.getContext('2d');x.clearRect(0,0,W,H);if(!p){WXP.length=0;wxLast='';return}
+ const want=Math.round((p.snow?160:220)+p.n*(p.snow?520:700));while(WXP.length<want)WXP.push({x:Math.random()*W,y:Math.random()*H,v:.6+Math.random()*.8,s:Math.random(),sn:p.snow||p.mix&&Math.random()<.5});WXP.length=Math.min(WXP.length,want);
+ const wind=(map?Math.sin(map.getBearing()*Math.PI/180):0)*30+40,night=NIGHT.value;x.lineCap='round';
+ for(const q of WXP){if(q.sn){q.y+=dt*(45+30*q.v);q.x+=dt*(wind*.4+Math.sin(q.y*.02+q.s*9)*18)}else{q.y+=dt*(820*q.v);q.x+=dt*wind*2.2}
+  if(q.y>H){q.y=-10;q.x=Math.random()*W}if(q.x>W)q.x-=W;if(q.x<0)q.x+=W;
+  if(q.sn){x.fillStyle=`rgba(255,255,255,${(.55+.35*q.s)*(1-.4*night)})`;x.beginPath();x.arc(q.x,q.y,1.1+q.s*1.6,0,6.283);x.fill()}
+  else{x.strokeStyle=`rgba(${night>.5?'170,185,215':'205,215,230'},${.28+.25*q.s})`;x.lineWidth=1;x.beginPath();x.moveTo(q.x,q.y);x.lineTo(q.x-wind*.02,q.y-14*q.v);x.stroke()}}}
+// Himmelsrichtungen am Bildrand: drehen mit der Kamera
+function cmp4(){const e=$('cmp4');if(!e||!map)return;const W=innerWidth,H=innerHeight,top=96,bot=H-104,lft=46,rgt=W-46,cx=W/2,cy=(top+bot)/2,br=map.getBearing();
+ for(const b of e.children){const a=(+b.dataset.d-br)*Math.PI/180,dx=Math.sin(a),dy=-Math.cos(a);let t=1e9;if(dx>1e-6)t=Math.min(t,(rgt-cx)/dx);if(dx<-1e-6)t=Math.min(t,(lft-cx)/dx);if(dy>1e-6)t=Math.min(t,(bot-cy)/dy);if(dy<-1e-6)t=Math.min(t,(top-cy)/dy);
+  b.style.left=(cx+dx*t)+'px';b.style.top=(cy+dy*t)+'px'}}
 function todStep(dt){if(todMode==='lauf')todT=(todT+dt/180)%1;applyLight()}
 function applyLight(force){if(!dl||!hemi)return;const t=todT,e=Math.sin((t-.25)*2*Math.PI),day=Math.max(0,e),sn=snowF();
- const nf=Math.min(1,Math.max(0,(.12-e)/.3));const key=t.toFixed(3)+sn;if(!force&&key===lastLight)return;lastLight=key;
+ const nf=Math.min(1,Math.max(0,(.12-e)/.3)),cl=cloudF();const key=t.toFixed(3)+sn+'|'+cl;if(!force&&key===lastLight)return;lastLight=key;
  const az=(90+(t-.25)/.5*180)*Math.PI/180,el=Math.max(.12,day)*58*Math.PI/180;dl.position.set(Math.sin(az)*Math.cos(el)*3000,Math.cos(az)*Math.cos(el)*3000,Math.sin(el)*3000);
- const low=1-Math.min(1,day*2.2);dl.color.setHex(0xffe7c4).lerp(new T3.Color(0xff9a58),low*.8).lerp(new T3.Color(0x9fb4ff),nf);dl.intensity=2.0*(1-nf)*Math.min(1,.35+day*2)+.6*nf;
- hemi.color.setHex(0xdfe9ff).lerp(new T3.Color(0xffc9a0),low*.5*(1-nf)).lerp(new T3.Color(0x5a6ca8),nf);hemi.groundColor.setHex(0x8a7f6a).lerp(new T3.Color(0x2a2c3a),nf);hemi.intensity=1.0-.2*nf;
- NIGHT.value=Math.max(0,Math.min(1,(.05-e)/.25));SNOW.value=sn;if(shPlane)shPlane.material.opacity=.52*(1-nf*.8);if(zPlane)zPlane.material.color.setScalar(1-.68*nf);
- if(photoMesh){const c=new T3.Color(tintOn?0xfaf3e8:0xf4e6cf);c.lerp(new T3.Color(0xffb784),low*.25*(1-nf));c.multiplyScalar(1-.72*nf);c.lerp(new T3.Color(0x1d2540),nf*.25);photoMesh.material.color.copy(c)}
+ const low=1-Math.min(1,day*2.2);dl.color.setHex(0xffe7c4).lerp(new T3.Color(0xff9a58),low*.8).lerp(new T3.Color(0x9fb4ff),nf);dl.intensity=(2.0*(1-nf)*Math.min(1,.35+day*2)+.6*nf)*(1-.55*cl);
+ hemi.color.setHex(0xdfe9ff).lerp(new T3.Color(0xffc9a0),low*.5*(1-nf)).lerp(new T3.Color(0x5a6ca8),nf);hemi.groundColor.setHex(0x8a7f6a).lerp(new T3.Color(0x2a2c3a),nf);hemi.intensity=(1.0-.2*nf)*(1+.12*cl);if(cl)hemi.color.lerp(new T3.Color(0xc8ccd2),cl*.5*(1-nf));
+ NIGHT.value=Math.max(0,Math.min(1,(.05-e)/.25));SNOW.value=sn;if(shPlane)shPlane.material.opacity=.52*(1-nf*.8)*(1-.65*cl);if(zPlane)zPlane.material.color.setScalar(1-.68*nf);
+ if(photoMesh){const c=new T3.Color(tintOn?0xfaf3e8:0xf4e6cf);c.lerp(new T3.Color(0xffb784),low*.25*(1-nf)*(1-cl));c.lerp(new T3.Color(0xd9dcdf),cl*.35);c.multiplyScalar(1-.72*nf);c.lerp(new T3.Color(0x1d2540),nf*.25);photoMesh.material.color.copy(c)}
  if(!snowMesh&&grp){snowMesh=new T3.Mesh(new T3.PlaneGeometry(GW*CS,GH*CS),new T3.MeshBasicMaterial({color:0xf3f5f8,transparent:true,opacity:0,depthWrite:false,toneMapped:false}));snowMesh.position.set(GW*CS/2,GH*CS/2,.03);snowMesh.renderOrder=-1;grp.add(snowMesh)}
  if(snowMesh){snowMesh.material.opacity=.5*sn;snowMesh.visible=sn>0&&!!photoMesh&&photoMesh.visible;snowMesh.material.color.setHex(0xf3f5f8).multiplyScalar(1-.7*nf)}
  if(map){try{map.setPaintProperty('bg','background-color',nf>.5?'#14171f':'#c9c5bc')}catch(e){}map.triggerRepaint()}document.body.classList.toggle('nacht',nf>.5)}
@@ -641,6 +665,34 @@ function drawOld(force){if(!T59||!grp)return;const n=T59.length/3;
   M4.compose(V.set(x,y,0),Q.identity(),SC.set(1.4+r*.25,1.4+r*.25,th));mT59.setMatrixAt(m,M4);
   M4.compose(V.set(x,y,cz),Q.setFromAxisAngle(Z,sd*6),SC.set(r,r*(.88+.24*sd),r*1.1));mC59.setMatrixAt(m,M4);Cc.setHex(T59C[(sd*T59C.length)|0]);if(win)Cc.lerp(BARE,win*.45);mC59.setColorAt(m,Cc);m++}
  mC59.count=mT59.count=m;mC59.instanceMatrix.needsUpdate=mT59.instanceMatrix.needsUpdate=true;if(mC59.instanceColor)mC59.instanceColor.needsUpdate=true;map&&map.triggerRepaint()}
+// ---------- Raster, DDR und Mauer ----------
+// Raster und Schraffur der DDR-Fläche in einem Shader (Linienbreite nach Bildschirm), Mauer nach dem Verlauf 1989 (app/mauer.json, pipeline/scripts/mauer.py)
+let PLAN={fA:0,fB:0,bA:0},gridMesh=null,maskTex=null,MAUER=null,wallGrp=null,wallKey='';
+function gridInit(){if(gridMesh||!grp)return;const m=new Uint8Array(N*4);for(let k=0;k<N;k++)m[k*4]=blocked[k]===2?255:0;maskTex=new T3.DataTexture(m,GW,GH,T3.RGBAFormat);maskTex.magFilter=maskTex.minFilter=T3.NearestFilter;maskTex.needsUpdate=true;
+ const mat=new T3.ShaderMaterial({transparent:true,depthWrite:false,extensions:{derivatives:true},uniforms:{uMask:{value:maskTex},uGrid:{value:0},uNight:NIGHT,uSize:{value:new T3.Vector2(GW*CS,GH*CS)}},
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`varying vec2 vUv;uniform sampler2D uMask;uniform float uGrid;uniform float uNight;uniform vec2 uSize;
+  float ln(vec2 p,float s){vec2 w=fwidth(p)/s;vec2 d=abs(fract(p/s-.5)-.5);vec2 l=1.-smoothstep(vec2(0.),w*1.3,d);return max(l.x,l.y);}
+  void main(){vec2 p=vUv*uSize;vec4 c=vec4(0.);float ddr=texture2D(uMask,vUv).r;
+   if(ddr>.5){float s=step(.5,fract((p.x+p.y)/9.));c=mix(vec4(.36,.17,.15,.34),vec4(.2,.12,.12,.5),s);}
+   if(uGrid>0.){float w=fwidth(p.x);float mi=ln(p,10.)*(1.-smoothstep(1.2,3.5,w));float ma=ln(p,100.);vec3 gc=mix(vec3(1.),vec3(.75,.85,1.),uNight);
+    float a=max(mi*.32,ma*.6)*uGrid;c.rgb=mix(c.rgb,gc,a/(c.a+a+1e-4));c.a=max(c.a,a);}
+   if(c.a<.01)discard;gl_FragColor=c;}`});
+ gridMesh=new T3.Mesh(new T3.PlaneGeometry(GW*CS,GH*CS),mat);gridMesh.position.set(GW*CS/2,GH*CS/2,.14);gridMesh.renderOrder=1;grp.add(gridMesh)}
+function gridUpd(){gridInit();if(!gridMesh)return;gridMesh.material.uniforms.uGrid.value=view==='plan'?1:tool&&tool.k!=='line'?.55:0}
+function wallsUpd(){if(!MAUER||!grp)return;const d=dateOf(S.day),up=d.y>1961||d.y===1961&&(d.m>7||d.m===7&&d.day>=13),key=up?'m':'g';if(key===wallKey)return;wallKey=key;
+ if(wallGrp){grp.remove(wallGrp);wallGrp.traverse(o=>{if(o.geometry)o.geometry.dispose()})}wallGrp=new T3.Group();grp.add(wallGrp);
+ const near=(x,y)=>x>-400&&y>-400&&x<GW*CS+400&&y<GH*CS+400;
+ const wall=(f,h,t,col)=>{const P=[],I=[];for(const L of f){for(let i=0;i+3<L.length;i+=2){const x0=L[i],y0=L[i+1],x1=L[i+2],y1=L[i+3];if(!near(x0,y0)&&!near(x1,y1))continue;const dx=x1-x0,dy=y1-y0,l=Math.hypot(dx,dy)||1,nx=-dy/l*t/2,ny=dx/l*t/2,b=P.length/3;
+   P.push(x0+nx,y0+ny,0,x1+nx,y1+ny,0,x1+nx,y1+ny,h,x0+nx,y0+ny,h,x0-nx,y0-ny,0,x1-nx,y1-ny,0,x1-nx,y1-ny,h,x0-nx,y0-ny,h);
+   I.push(b,b+1,b+2,b,b+2,b+3,b+5,b+4,b+7,b+5,b+7,b+6,b+3,b+2,b+6,b+3,b+6,b+7)}}
+  const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();const m=new T3.Mesh(g,new T3.MeshLambertMaterial({color:col,side:T3.DoubleSide}));m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;wallGrp.add(m)};
+ if(up){// Grenzstreifen als Fläche (geharkter Sand), Mauern als Wände
+  const sh=[];for(const L of MAUER.streifen){const pts=[];for(let i=0;i<L.length;i+=2)pts.push(new T3.Vector2(L[i],L[i+1]));sh.push(new T3.Shape(pts))}
+  const sm=new T3.Mesh(new T3.ShapeGeometry(sh),new T3.MeshLambertMaterial({color:0xd8ccb0,transparent:true,opacity:.92,depthWrite:false}));sm.position.z=.2;sm.renderOrder=1;sm.receiveShadow=true;sm.frustumCulled=false;wallGrp.add(sm);
+  wall(MAUER.vorder,3.6,.3,0xdcd8cf);wall(MAUER.hinter,2.9,.3,0xc4bfb4)}
+ else wall(MAUER.vorder,.35,.9,0xf4f2ee);// davor: die Grenze als flache weiße Linie
+ map&&map.triggerRepaint()}
 // Gelände heute: Höhenschichten aus dem DGM1 (pipeline/scripts/dgm.py), nur als Ansicht, das Spiel bleibt eben
 let GEO=null,geoMesh=null;
 function geoView(){if(!grp)return;if(view!=='gelaende'){if(geoMesh)geoMesh.visible=false;return}
@@ -660,14 +712,18 @@ function initLabels(J){if(!J)return;const mk=(html,cls,ll,rot)=>{const e=documen
   let h=L/2,i=0;while(i<seg.length-1&&h>seg[i]){h-=seg[i];i++}const a=P[i],b=P[i+1],u=seg[i]?h/seg[i]:0,ll=[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
   const ang=90-Math.atan2(b[1]-a[1],(b[0]-a[0])*cl)*180/Math.PI;LBL.push(Object.assign(mk(esc(st.n),'st k'+(st.k<=3?'1':'2'),ll,ang-90),{street:1}))}
  for(const o of J.orte)LBL.push(mk(`${esc(o.n)}${o.sub?`<small>${esc(o.sub)}</small>`:''}`,'ort',o.p,0));
+ {// DDR-Beschriftung: Felder tief in der DDR-Fläche, weit auseinander
+  const cand=[];for(let j=5;j<GH-5;j+=2)for(let i=5;i<GW-5;i+=2){let ok=true;for(let d=-5;d<=5&&ok;d++)for(const[a,b]of[[i+d,j-5],[i+d,j+5],[i-5,j+d],[i+5,j+d]])if(blocked[idx(a,b)]!==2){ok=false;break}if(ok)cand.push([i,j])}
+  const pick=[];while(cand.length&&pick.length<3){let best=null,bd=-1;for(const c of cand){const d=pick.length?Math.min(...pick.map(q=>Math.hypot(q[0]-c[0],q[1]-c[1]))):1e9-c[1];if(d>bd){bd=d;best=c}}if(pick.length&&bd<60)break;pick.push(best)}
+  for(const[i,j]of pick){const l=G2L((i+.5)*CS,(j+.5)*CS);LBL.push(mk('DDR<small>nicht bebaubar</small>','ort ddr',toLL(l[0],l[1]),0))}}
  const upd=()=>{const b=map.getBearing(),z=map.getZoom(),c=map.getContainer();c.classList.toggle('lz1',z>=14.9);c.classList.toggle('lz2',z>=16.3);c.classList.toggle('lz3',z>=17.3);
   for(const o of LBL)if(o.street){let r=o.rot;let d=((r-b)%360+540)%360-180;if(d>90||d<-90)r+=180;o.m.setRotation(r)}else o.m.setRotation(b)};
  map.on('rotate',upd);map.on('zoom',upd);upd();setLabels(lblOn)}
 function setLabels(v){lblOn=v;map.getContainer().classList.toggle('nolbl',!v);const b=document.querySelector('[data-lbl]');if(b)b.setAttribute('aria-pressed',v)}
 // ---------- Kamera ----------
 // Gehaltene Tasten bewegen die Kamera gleichmäßig je Bild, statt in Sprüngen.
-const NAVK={w:1,a:1,s:1,d:1,q:1,e:1,t:1,g:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1},held=new Set(),PANOPT={linearity:.2,easing:t=>1-Math.pow(1-t,3),maxSpeed:1800,deceleration:3400};
-function navStep(dt){const h=k=>held.has(k),f=(window.event&&window.event.shiftKey)||navStep.sh?2.4:1,v=900*f*dt;let x=0,y=0;
+const NAVK={w:1,a:1,s:1,d:1,q:1,e:1,t:1,g:1,ArrowUp:1,ArrowDown:1,ArrowLeft:1,ArrowRight:1},held=new Set(),PANOPT={linearity:.3,easing:t=>1-Math.pow(1-t,3),maxSpeed:900,deceleration:4200};
+function navStep(dt){const h=k=>held.has(k),f=(window.event&&window.event.shiftKey)||navStep.sh?2.4:1;navStep.ramp=Math.min(1,(navStep.ramp||0)+dt*4);const v=620*f*dt*(.35+.65*navStep.ramp)*(1-.45*Math.min(1,map.getPitch()/75));let x=0,y=0;
  if(h('w')||h('ArrowUp'))y-=v;if(h('s')||h('ArrowDown'))y+=v;if(h('a')||h('ArrowLeft'))x-=v;if(h('d')||h('ArrowRight'))x+=v;
  if(x||y)map.panBy([x,y],{duration:0});let b=0;if(h('q'))b-=95*dt*f;if(h('e'))b+=95*dt*f;if(b)map.setBearing(map.getBearing()+b);
  let p=0;if(h('t'))p+=60*dt;if(h('g'))p-=60*dt;if(p)map.setPitch(Math.max(0,Math.min(75,map.getPitch()+p)))}
@@ -689,7 +745,19 @@ function navUI(){const e=$('nav');if(!e)return;$('sndBtn').onclick=()=>sndToggle
  $('navHelp').onclick=ev=>{if(ev.target.closest('[data-close]'))$('navHelp').hidden=true};
  map.getCanvasContainer().addEventListener('pointerdown',()=>{$('navHelp').hidden=true});map.on('pitch',()=>{if(!camPreset.anim&&camPreset.cur&&Math.abs(map.getPitch()-PRESET[camPreset.cur].pitch)>3){if(camPreset.cur==='iso')setFov(FOV0);document.querySelectorAll('#nav [aria-pressed]').forEach(x=>x.setAttribute('aria-pressed','false'));camPreset.cur=null}});
  try{if(!localStorage.getItem('gs-navtip')){const h=$('navHelp');h.hidden=false;localStorage.setItem('gs-navtip','1');const t=setInterval(()=>{if(h.hidden){clearInterval(t);return}if(!h.matches(':hover')){h.hidden=true;clearInterval(t)}},12000)}}catch(_){}}
-function tuneNav(){navUI();map.keyboard.disable();map.scrollZoom.setWheelZoomRate(1/200);map.scrollZoom.setZoomRate(1/55);map.dragPan.enable(PANOPT);map.setMinZoom(13.6);map.setMaxZoom(19.2)}
+function tuneNav(){navUI();map.keyboard.disable();map.scrollZoom.disable();map.dragPan.enable(PANOPT);map.setMinZoom(13.6);map.setMaxZoom(19.2);
+ {// Kamera bleibt beim Spielfeld (1,5 km Rand)
+  const c=S0.c,xs=c.map(q=>q[0]),ys=c.map(q=>q[1]),a=toLL(Math.min(...xs)-1500,Math.min(...ys)-1500),b=toLL(Math.max(...xs)+1500,Math.max(...ys)+1500);map.setMaxBounds([a,b])}
+ // eigenes Mausrad-Zoomen: weich (Ziel-Zoom, gedämpft im Bildtakt), zur Maus hin nur, wenn der Punkt unter der Maus nah ist; nahe am Horizont um die Bildmitte
+ const cv=map.getCanvasContainer();cv.addEventListener('wheel',e=>{e.preventDefault();const r=map.getCanvas().getBoundingClientRect(),px=[e.clientX-r.left,e.clientY-r.top];
+  let d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);d=Math.max(-160,Math.min(160,d));const z0=ZM.t==null?map.getZoom():ZM.t;ZM.t=Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),z0-d*(e.ctrlKey?.012:.0042)));
+  let around=null;// Punkt unter der Maus nur, wenn er höchstens 1,6 Bildschirmhöhen (in Metern der Bildmitte) entfernt ist; sonst Bildmitte
+  try{const ll=map.unproject(px),cl=map.getCenter(),a=toL(ll.lng,ll.lat),b=toL(cl.lng,cl.lat),dist=Math.hypot(a[0]-b[0],a[1]-b[1]),mpp=40075016*Math.cos(cl.lat*Math.PI/180)/(512*2**map.getZoom());
+   if(dist<mpp*r.height*1.6)around=ll}catch(x){}
+  ZM.a=around;ZM.p=px},{passive:false})}
+const ZM={t:null,a:null};
+function zoomStep(dt){if(ZM.t==null)return;const z=map.getZoom(),dz=ZM.t-z;if(Math.abs(dz)<.002){ZM.t=null;return}const nz=z+dz*Math.min(1,dt*14);
+ if(ZM.a)map.easeTo({zoom:nz,around:ZM.a,duration:0});else map.setZoom(nz)}
 // ---------- Eingabe ----------
 let drag=null,hover=null;
 // Zeiger: Ziehen oder Klick-Klick. Die Geste läuft fensterweit weiter, auch über den Leisten.
@@ -737,7 +805,7 @@ function bindPointer(){const cv=map.getCanvasContainer(),cvs=map.getCanvas();
  cv.addEventListener('contextmenu',e=>{if(tool&&(gst||tool.stops&&tool.stops.length)){e.preventDefault();cancelGesture()}})}
 
 function cellAt(e){const ll=map.unproject([e.point.x,e.point.y]);const l=toL(ll.lng,ll.lat),g=L2G(l[0],l[1]);return[Math.floor(g[0]/CS),Math.floor(g[1]/CS)]}
-function setTool(t){if(t&&!unlocked(t.id)){toast('Noch nicht freigeschaltet: '+lockText(t.id));return}tool=t;drag=null;gst=null;clearPrev();document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',t&&b.dataset.tool===t.id?'true':'false'));
+function setTool(t){if(t&&!unlocked(t.id)){toast('Noch nicht freigeschaltet: '+lockText(t.id));return}tool=t;gridUpd();drag=null;gst=null;clearPrev();document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',t&&b.dataset.tool===t.id?'true':'false'));
  if(map.doubleClickZoom)map.doubleClickZoom[t?'disable':'enable']();
  if(t){map.dragPan.disable();map.getCanvas().style.cursor='crosshair'}else{map.dragPan.enable(PANOPT);map.getCanvas().style.cursor=''}
  $('toolInfo').textContent=t?t.hint:'';toolOpts();drawRoads();map.triggerRepaint()}
@@ -783,7 +851,7 @@ const TOOLS=[
  {id:'tram',cat:'Bus und Tram',k:'line',v:'tram',n:'Straßenbahnlinie',d:'nur Hauptstraßen · Gleis 150.000 DM je 10 m',hint:'Haltestellen nacheinander auf Hauptstraßen klicken, das Gleis wird mitgebaut. Zum Abschließen die letzte noch einmal klicken oder Enter. Esc verwirft.'},
  {id:'bull',cat:'Abriss',k:'bull',n:'Abreißen',d:'Straßen, Gebäude, Bestand 1959',hint:'Fläche aufziehen oder zwei Ecken klicken: alles darin abreißen. Häuser von 1959 kosten je nach Größe; Straßen bringen ein Viertel der Kosten zurück.'},
  {id:'bullm',cat:'Abriss',k:'bull',metro:1,n:'Tunnel entfernen',d:'',hint:'Fläche aufziehen: auch U-Bahn-Tunnel entfernen.'}];
-const VIEWS=[['normal','Normal'],['echt','Echte Bebauung'],['hh','Haushalte'],['baum','Bäume'],['glueck','Zufriedenheit'],['verkehr','Verkehr'],['schule','Schulen'],['kita','Kitas'],['park','Parks'],['laden','Läden'],['heiz','Fernwärme'],['feuer','Feuerwachen'],['ubahn','U-Bahn'],['bus','Bus und Tram'],['gelaende','Gelände (heute)']];
+const VIEWS=[['normal','Normal'],['echt','Echte Bebauung'],['hh','Haushalte'],['baum','Bäume'],['glueck','Zufriedenheit'],['verkehr','Verkehr'],['schule','Schulen'],['kita','Kitas'],['park','Parks'],['laden','Läden'],['heiz','Fernwärme'],['feuer','Feuerwachen'],['ubahn','U-Bahn'],['bus','Bus und Tram'],['gelaende','Gelände (heute)'],['plan','Planung']];
 // ---------- Oberfläche ----------
 const ICP={'Straßen':'M8 21 10.5 3M16 21 13.5 3M12 6v1.5M12 11v2M12 17v2','Zonen':'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','Dienste':'M3 21h18M5 21V10l7-5 7 5v11M10 21v-5h4v5M12 5V2.5h3',
  'Grün':'M12 22v-7M12 2.5c-3.2 0-5.5 2.6-5.5 5.6 0 .8.2 1.6.5 2.3A3.8 3.8 0 0 0 8.5 17h7a3.8 3.8 0 0 0 1.5-6.6c.3-.7.5-1.5.5-2.3 0-3-2.3-5.6-5.5-5.6z','U-Bahn':'M7 3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM4 10h16M8 21l2-4M16 21l-2-4M8 13.5h.01M16 13.5h.01',
@@ -805,18 +873,18 @@ function buildUI(){const cats=[...new Set(TOOLS.map(t=>t.cat))];
   $('tools').hidden=!on;renderTools(b.dataset.cat)};
  $('tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;const t=TOOLS.find(x=>x.id===b.dataset.tool);setTool(tool&&tool.id===t.id?null:Object.assign({},t))};
  $('views').innerHTML=VIEWS.map(([k,n])=>`<button type="button" data-view="${k}" aria-pressed="${k===view}">${n}</button>`).join('');
- $('views').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;$('viewName').textContent=b.textContent;$('viewBox').classList.toggle('vnorm',view==='normal');document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));legend();cmpUI();echtLayers();geoView();drawZones();drawRoads();drawBlds();map.triggerRepaint()};
+ $('views').onclick=e=>{const b=e.target.closest('[data-view]');if(!b)return;view=b.dataset.view;$('viewName').textContent=b.textContent;$('viewBox').classList.toggle('vnorm',view==='normal');document.querySelectorAll('[data-view]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(view==='plan'&&map.getPitch()>8)camPreset('plan');legend();cmpUI();echtLayers();geoView();drawZones();drawRoads();drawBlds();map.triggerRepaint()};
  $('speed').onclick=e=>{const b=e.target.closest('[data-s]');if(b)setSpeed(+b.dataset.s)};
  $('cmpMode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;cmpMode=b.dataset.m;document.querySelectorAll('#cmpMode [data-m]').forEach(x=>x.setAttribute('aria-pressed',x===b));cmpUI();echtLayers();map.triggerRepaint()};
  $('kidc').onmousemove=kidHover;$('kidc').onmouseleave=kidHover;
  $('tax').oninput=e=>{S.tax=+e.target.value;$('taxL').textContent=S.tax+' %';ui()};
  $('newGame').onclick=()=>chooser(true);$('slotsBtn').onclick=()=>saveDialog();$('shareBtn').onclick=()=>shareDialog();
  $('pTog').onclick=()=>document.body.classList.toggle('pc');
- $('viewBox').insertAdjacentHTML('beforeend','<p class="vopt seg"><button type="button" data-lbl aria-pressed="true">Namen</button><button type="button" data-tint aria-pressed="true" title="Acker, Gärten, Wald: aus dem Luftbild geschätzt, nicht historisch">Einfärbung (Deutung)</button><button type="button" data-old aria-pressed="true" title="Baumkronen aus dem Luftbild 1959 erkannt, Höhe geschätzt">Bäume 1959 (Deutung)</button></p>');document.querySelector('[data-old]').onclick=()=>setOld(!oldOn);$('viewBox').insertAdjacentHTML('beforeend','<p class="vopt seg" aria-label="Tageszeit"><button type="button" data-tod="tag" aria-pressed="true">Tag</button><button type="button" data-tod="abend" aria-pressed="false">Abend</button><button type="button" data-tod="nacht" aria-pressed="false">Nacht</button><button type="button" data-tod="lauf" aria-pressed="false" title="Ein Tag in drei Minuten">Ablauf</button><button type="button" data-seas aria-pressed="true" title="Schnee im Januar und Februar, kahle Bäume im Winter (Spielbild)">Jahreszeiten</button></p>');document.querySelectorAll('[data-tod]').forEach(b=>b.onclick=()=>setTod(b.dataset.tod));document.querySelector('[data-seas]').onclick=()=>setSeason(!seasOn);document.querySelector('[data-lbl]').onclick=()=>setLabels(!lblOn);document.querySelector('[data-tint]').onclick=()=>setTint(!tintOn);
+ $('viewBox').insertAdjacentHTML('beforeend','<p class="vopt seg"><button type="button" data-lbl aria-pressed="true">Namen</button><button type="button" data-tint aria-pressed="true" title="Acker, Gärten, Wald: aus dem Luftbild geschätzt, nicht historisch">Einfärbung (Deutung)</button><button type="button" data-old aria-pressed="true" title="Baumkronen aus dem Luftbild 1959 erkannt, Höhe geschätzt">Bäume 1959 (Deutung)</button></p>');document.querySelector('[data-old]').onclick=()=>setOld(!oldOn);$('viewBox').insertAdjacentHTML('beforeend','<p class="vopt seg" aria-label="Tageszeit"><button type="button" data-tod="tag" aria-pressed="true">Tag</button><button type="button" data-tod="abend" aria-pressed="false">Abend</button><button type="button" data-tod="nacht" aria-pressed="false">Nacht</button><button type="button" data-tod="lauf" aria-pressed="false" title="Ein Tag in drei Minuten">Ablauf</button><button type="button" data-seas aria-pressed="true" title="Echte Tageswerte 1960–1999, DWD Berlin-Tempelhof: Schnee, Regen, Wolken, Temperatur">Wetter (echt)</button></p>');document.querySelectorAll('[data-tod]').forEach(b=>b.onclick=()=>setTod(b.dataset.tod));document.querySelector('[data-seas]').onclick=()=>setSeason(!seasOn);document.querySelector('[data-lbl]').onclick=()=>setLabels(!lblOn);document.querySelector('[data-tint]').onclick=()=>setTint(!tintOn);
  $('goalChip').onclick=()=>{document.body.classList.add('pc');setTab('stadt')}}
 function renderTools(cat){$('tools').innerHTML=TOOLS.filter(t=>t.cat===cat&&!t.hide).map(t=>{const u=unlocked(t.id);return`<button type="button" data-tool="${t.id}" aria-pressed="${tool&&tool.id===t.id}"${u?'':' aria-disabled="true"'}>${toolSw(t)}<b>${t.n}</b><span>${u?t.d:lockText(t.id)}</span></button>`}).join('')}
 const LEG0=document.getElementById('legend')?document.getElementById('legend').innerHTML:'';
-function legend(){const e=$('legend');if(!e)return;e.innerHTML=view==='gelaende'?`<span style="flex-basis:100%"><i style="background:linear-gradient(90deg,#286e82,#78a578,#cdbe78,#aa6e46);width:60px"></i> ${GEO?GEO.lo.toLocaleString('de-DE'):'35'} bis ${GEO?GEO.hi.toLocaleString('de-DE'):'46'} m über NHN</span><span style="flex-basis:100%">Höhenlinien alle 1 m, kräftig alle 5 m. Heutiges Gelände (DGM1 2025, Geoportal Berlin), geglättet; nicht der Stand von 1959.</span>`:view==='echt'?'<span><i class="ol"></i>echt, Baujahr aus Luftbild oder Denkmalliste</span><span><i class="ol dash"></i>Baujahr abgeleitet oder noch offen</span><span><i style="background:#2e9e5b"></i>dein Haus steht wie echt</span><span><i style="background:#9a9a9a"></i>woanders</span>':view==='hh'?HT.map((h,i)=>`<span><i style="background:var(${HCOL[i]})"></i>${h.n}</span>`).join('')+'<span><i style="background:#9a9a9a"></i>leer</span><span style="flex-basis:100%">Farbe: häufigste Haushaltsart im Haus</span>':view==='bus'?'<span><i style="background:rgb(19,138,126)"></i>Haltestelle in der Nähe (kräftiger: dichter Takt, mit Anschluss)</span>'+(S.lines||[]).map(L=>`<span><i style="background:${hex(LCOL[L.col])}"></i>${lname(L)}${L.ok?'':' (unterbrochen)'}</span>`).join(''):LEG0}
+function legend(){const e=$('legend');if(!e)return;const ha=n=>(n*CS*CS/1e4).toLocaleString('de-DE',{maximumFractionDigits:0})+' ha';e.innerHTML=view==='plan'?`<span><i style="background:rgb(70,200,115)"></i>frei, an Straße: sofort bebaubar · ${ha(PLAN.fA)}</span><span><i style="background:rgb(226,236,214)"></i>frei, ohne Straße · ${ha(PLAN.fB)}</span><span><i style="background:rgb(150,112,84)"></i>Häuser von 1959 (Abriss kostet) · ${ha(PLAN.bA)}</span><span><i style="background:rgb(38,40,46)"></i>Straße</span><span><i style="background:repeating-linear-gradient(45deg,#6b2f2a 0 3px,#3a2422 3px 6px)"></i>DDR, nicht bebaubar</span><span style="flex-basis:100%">Raster: dünn 10 m (ein Feld), kräftig 100 m. Bäume von 1959 stehen nicht im Weg, sie werden beim Bauen abgeräumt.</span>`:view==='gelaende'?`<span style="flex-basis:100%"><i style="background:linear-gradient(90deg,#286e82,#78a578,#cdbe78,#aa6e46);width:60px"></i> ${GEO?GEO.lo.toLocaleString('de-DE'):'35'} bis ${GEO?GEO.hi.toLocaleString('de-DE'):'46'} m über NHN</span><span style="flex-basis:100%">Höhenlinien alle 1 m, kräftig alle 5 m. Heutiges Gelände (DGM1 2025, Geoportal Berlin), geglättet; nicht der Stand von 1959.</span>`:view==='echt'?'<span><i class="ol"></i>echt, Baujahr aus Luftbild oder Denkmalliste</span><span><i class="ol dash"></i>Baujahr abgeleitet oder noch offen</span><span><i style="background:#2e9e5b"></i>dein Haus steht wie echt</span><span><i style="background:#9a9a9a"></i>woanders</span>':view==='hh'?HT.map((h,i)=>`<span><i style="background:var(${HCOL[i]})"></i>${h.n}</span>`).join('')+'<span><i style="background:#9a9a9a"></i>leer</span><span style="flex-basis:100%">Farbe: häufigste Haushaltsart im Haus</span>':view==='bus'?'<span><i style="background:rgb(19,138,126)"></i>Haltestelle in der Nähe (kräftiger: dichter Takt, mit Anschluss)</span>'+(S.lines||[]).map(L=>`<span><i style="background:${hex(LCOL[L.col])}"></i>${lname(L)}${L.ok?'':' (unterbrochen)'}</span>`).join(''):LEG0}
 function setCurve(v){if(!tool||tool.k!=='road')return;tool.curve=!!v;gst=null;clearPrev();toolOpts()}
 function toolOpts(){const e=$('toolOpts');if(!e)return;if(!tool||tool.k!=='road'){e.hidden=true;return}e.hidden=false;e.innerHTML=`<button type="button" data-o="0" aria-pressed="${!tool.curve}">Gerade</button><button type="button" data-o="1" aria-pressed="${!!tool.curve}">Geschwungen <kbd>C</kbd></button>`;e.onclick=ev=>{const b=ev.target.closest('[data-o]');if(b)setCurve(b.dataset.o==='1')}}
 function setSpeed(s){speed=s;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===s))}
@@ -1092,13 +1160,13 @@ function dayStep(trips){S.day+=1;for(const b of S.B)if(b.bt>0&&--b.bt===0){dirty
  chron()}
 function fastForward(days){// nur für Tests: rechnet ohne Zeichnen weiter, im Hauptthread
  newEpoch();wSync=1;for(let d=0;d<days;d++){if(dirty.conn){connectivity();dirty.conn=0;dirty.cov=1}if(dirty.cov){coverage();dirty.cov=0;dirty.zones=1}if(dirty.zones){rebuildCand();dirty.zones=0;dirty.zd=1}dayStep(false)}wSync=0;if(dirty.zd){dirty.zones=1;dirty.zd=0}}
-function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(held.size)navStep(dt);todStep(dt);if(SND.on&&(frame.k=(frame.k||0)+1)%10===0)sndStep();
+function frame(now){const dt=Math.min(.1,(now-last)/1000);last=now;if(held.size)navStep(dt);else navStep.ramp=0;zoomStep(dt);todStep(dt);wxDraw(dt);cmp4();frame.k=(frame.k||0)+1;if(SND.on&&frame.k%10===0)sndStep();if(S.day!==frame.d){frame.d=S.day;wxUI();wallsUpd();applyLight()}
  if(dirty.conn){connectivity();dirty.conn=0;dirty.cov=1;dirty.zones=1;dirty.roads=1}
  if(dirty.cov){requestCov();dirty.cov=0}
  if(dirty.zones){rebuildCand();drawZones();dirty.zones=0}
  if(dirty.roads){drawRoads();dirty.roads=0}
  if(speed){acc+=dt*1000;const ms=DAY_MS[speed];let steps=0;while(acc>=ms&&steps<6){acc-=ms;steps++;dayStep(true)}
-  stepCars(dt*(speed===3?2.2:speed===2?1.5:1));drawCars();stepPeds(dt*(speed===3?2.2:speed===2?1.5:1));drawPeds();lclock+=dt*(speed===3?2.2:speed===2?1.5:1);drawVeh();tickAcc+=dt;if(tickAcc>1){tickAcc=0;$('date').textContent=`${MON[dateOf(S.day).m]} ${dateOf(S.day).y}`}}
+  stepCars(dt*(speed===3?2.2:speed===2?1.5:1));drawCars();stepPeds(dt*(speed===3?2.2:speed===2?1.5:1));drawPeds();lclock+=dt*(speed===3?2.2:speed===2?1.5:1);drawVeh();tickAcc+=dt;if(tickAcc>1){tickAcc=0;$('date').textContent=`${MON[dateOf(S.day).m]} ${dateOf(S.day).y}`;wxUI();wallsUpd()}}
  if(dirty.blds){drawBlds();dirty.blds=0}
  map.triggerRepaint();requestAnimationFrame(frame)}
 // Chronik: belegte Ereignisse als Hinweise (mit Quelle auf der Karte)
@@ -1108,7 +1176,7 @@ function chron(){const d=dateOf(S.day);
 // ---------- Start ----------
 const getJSON=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
 const img=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src});
-Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg'),getJSON('bestand1959.json').catch(()=>null),getJSON('labels.json').catch(()=>null),getJSON('baeume1959.json').catch(()=>null)]).then(([F,G,I,J,LB,TB])=>{
+Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg'),getJSON('bestand1959.json').catch(()=>null),getJSON('labels.json').catch(()=>null),getJSON('baeume1959.json').catch(()=>null),getJSON('wetter.json').catch(()=>null),getJSON('mauer.json').catch(()=>null)]).then(([F,G,I,J,LB,TB,WJ,MJ])=>{WX=WJ;MAUER=MJ;
  setupFrame(F);masks(G,I);prepBest(G,J);prepT59(TB);prepReal(G);loadRand();const dark=matchMedia('(prefers-color-scheme:dark)').matches;
  map=new maplibregl.Map({container:'map',maxPitch:75,attributionControl:false,antialias:true,dragRotate:true,
   style:{version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':dark?'#1d1f24':'#c9c5bc'}}]},
@@ -1124,7 +1192,7 @@ Promise.all([getJSON('frame.json'),getJSON('buildings.geojson'),img('lb_2025.jpg
    getJSON('rand1969.geojson').then(g=>{map.addSource('rand',{type:'geojson',data:g});map.addLayer({id:'rand',type:'line',source:'rand',paint:{'line-color':'#ffffff','line-width':1.4,'line-opacity':.75,'line-dasharray':[3,2]}},'spiel')}).catch(()=>{});
   const had=load();if(!had){S=fresh()}refreshBest();
   lastMonth=Math.floor(S.day/30);$('tax').value=S.tax;$('taxL').textContent=S.tax+' %';
-  initWorker();initScene();echtLayers();buildUI();bind();initLabels(LB);setTool(null);setSpeed(1);connectivity();dirty.roads=1;coverage();heights();if(!had||stat.pop==null)month();else ui();$('load').remove();const sh=shareHash();if(sh)openShare(sh,!had);else if(!had)chooser(false);addEventListener('hashchange',()=>{const h=shareHash();if(h)openShare(h,false)});requestAnimationFrame(frame)});
+  initWorker();initScene();echtLayers();buildUI();bind();initLabels(LB);wxUI();wallsUpd();gridUpd();setTool(null);setSpeed(1);connectivity();dirty.roads=1;coverage();heights();if(!had||stat.pop==null)month();else ui();$('load').remove();const sh=shareHash();if(sh)openShare(sh,!had);else if(!had)chooser(false);addEventListener('hashchange',()=>{const h=shareHash();if(h)openShare(h,false)});requestAnimationFrame(frame)});
 }).catch(e=>{$('load').textContent='Spiel konnte nicht geladen werden.';console.error(e)});
 window.GS={panels:v=>{document.body.classList.toggle('pc',v!==false);$('viewBox').open=v!==false},labels:()=>LBL.length,get BEST(){return BEST},blocked,connected:sg=>{const P=sg.p[0];return!!conn[idx(Math.floor(P[0]),Math.floor(P[1]))]},get lines(){return S.lines},cov,factors,line(t,pts){setTool(Object.assign({},TOOLS.find(x=>x.id===t)));for(const c of pts)lineClick(c);const n=S.lines.length;finishLine();const L=S.lines.length>n?S.lines[S.lines.length-1]:null;setTool(null);return L},selectLine,relines,get view(){return view},shareLink,openShare,readShare,shareDialog,get worker(){return{on:!!worker,...wStat}},compare:()=>{const c=compare();delete c.surec;delete c.P;return c},get REAL(){return REAL},setView:v=>{document.querySelector(`[data-view=${v}]`).click()},get slot(){return slot},slots:()=>slots(),save:()=>save(true),useSlot:id=>useSlot(id),saveDialog:()=>saveDialog(),ff:d=>fastForward(d),newGame:id=>startGame(id),get goals(){return goalState()},cellLL:(i,j)=>{const l=G2L((i+.5)*CS,(j+.5)*CS);return toLL(l[0],l[1])},select:b=>select(b),get map(){return map},get grp(){return grp},get S(){return S},get stat(){return stat},apply:(id,a,b,c)=>apply(TOOLS.find(t=>t.id===id),a,b,c),setSpeed,cars,blocked};
 })();

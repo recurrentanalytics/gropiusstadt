@@ -74,7 +74,7 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
 #top a.back{display:flex;align-items:center;gap:2px;color:var(--mute);text-decoration:none;font-size:13px;white-space:nowrap;padding:5px 8px 5px 4px;border-radius:9px}#top a.back:hover{color:var(--ink);background:var(--panel2)}
 .badge{background:var(--spec);color:#fff;font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap}
 .clock{display:flex;align-items:center;gap:10px;padding-right:14px;border-right:1px solid var(--rule)}
-.clock .kv b{min-width:112px;font:600 15px Jost,sans-serif}
+.clock .kv b{min-width:112px;font:600 15px Jost,sans-serif}.clock .wx b{min-width:0;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .kv{display:flex;align-items:center;gap:7px;line-height:1.12}.kv>span{display:flex;flex-direction:column}.kv small{color:var(--mute);font-size:10.5px;letter-spacing:.02em}.kv b{font-size:15px;font-weight:600;white-space:nowrap}.kv .ic{color:var(--mute);width:20px;height:20px}
 .kpis{display:flex;gap:14px;align-items:center}
 #speed{display:flex;gap:2px;background:var(--panel2);border-radius:10px;padding:3px}
@@ -140,6 +140,9 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
 #navHelp{position:fixed;right:calc(318px + 76px);top:50%;transform:translateY(-50%);width:330px;padding:14px 16px;z-index:6;font-size:12.5px}
 #navHelp h3{margin:0 0 8px;font:600 16px Jost,sans-serif}#navHelp .x{position:absolute;right:8px;top:6px;border:0;background:none;font-size:20px;color:var(--mute)}
 #navHelp dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0}#navHelp dt{font-weight:600}#navHelp dd{margin:0;color:var(--mute);line-height:1.5}
+#wxc{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.wx b{font-size:13px;white-space:nowrap}
+#cmp4 b{position:fixed;z-index:2;pointer-events:none;transform:translate(-50%,-50%);font:700 30px/1 var(--font,system-ui);color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55),0 0 2px rgba(0,0,0,.6);opacity:.78;letter-spacing:.02em}#cmp4 b[data-d="0"]{font-size:38px}#cmp4 small{display:block;font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;text-align:center;margin-top:2px;opacity:.9}
 #vign{position:fixed;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(20,16,10,.28) 100%)}
 @media (max-width:900px){#nav{right:10px;top:auto;bottom:130px;transform:none}#navHelp{right:56px;left:10px;width:auto;top:auto;bottom:130px;transform:none}}
 
@@ -157,7 +160,8 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
 .lbl{pointer-events:none;white-space:nowrap;font:600 12px/1 Inter,system-ui,sans-serif;color:#fff;letter-spacing:.02em;text-shadow:0 0 2px rgba(0,0,0,.9),0 0 6px rgba(0,0,0,.55)}
 .lbl.st{display:none;font-size:11.5px}.lz1 .lbl.st.k1{display:block}.lz2 .lbl.st.k2{display:block}.lz1 .lbl.st.k1{font-size:12.5px}
 .lbl.ort{font:600 21px/1 Jost,sans-serif;letter-spacing:.28em;text-transform:uppercase;color:rgba(255,255,255,.88);text-align:center}.lbl.ort small{display:block;font:600 10px Inter;letter-spacing:.1em;margin-top:4px}
-.lz3 .lbl.ort{display:none}.nolbl .lbl{display:none!important}
+.lbl.ort.ddr{color:rgba(255,226,220,.92);letter-spacing:.4em}.lz3 .lbl.ort.ddr{display:block}
+.lz3 .lbl.ort:not(.ddr){display:none}.nolbl .lbl{display:none!important}
 @media (max-width:1250px){#nav button.pv small{display:none}#nav button.pv{height:36px;width:36px}}
 @media (max-width:900px){#nav{bottom:118px!important}body.pc #nav{display:none!important}#navHelp{left:10px;bottom:170px!important}}
 
@@ -177,7 +181,7 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
 .spin{width:22px;height:22px;border-radius:50%;border:3px solid rgba(0,0,0,.15);border-top-color:var(--spec);animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
 #sel{top:calc(var(--topH,58px) + 18px);border-radius:var(--r);z-index:4}
 .dlgBox{border-radius:20px}
-@media (max-width:1560px){#top h1{display:none}}@media (max-width:1250px){.kpis .hideS{display:none}}@media (max-width:1100px){.clock small{display:none}}
+@media (max-width:1560px){#top h1{display:none}}@media (max-width:1250px){.kpis .hideS{display:none}}@media (max-width:1500px){.clock small{display:none}}
 @media (max-width:900px){
  #top{gap:6px 10px;padding:6px 8px}.badge{font-size:10px;padding:2px 7px}.hideS{display:none!important}.clock{border:0;padding:0}.clock .kv b{min-width:0;font-size:14px}.kv .ic{display:none}#dem{display:none}
  body.pc #tools{display:none!important}#tools button{min-width:140px;padding:6px 8px 6px 6px;grid-template-columns:26px 1fr;column-gap:7px}#tools .tsw{width:26px;height:26px;border-radius:7px}
@@ -196,7 +200,7 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
  <h1>Gropiusstadt planen</h1>
  <span class="badge" title="Ein Spiel auf dem Luftbild von 1959. Regeln und Zahlen sind ausgedacht.">Spielmodus · nicht historisch</span></div>
  <span class="sp"></span>
- <div class="clock"><div class="kv"><small>Datum</small><b id="date" class="num">–</b></div>
+ <div class="clock"><div class="kv"><small>Datum</small><b id="date" class="num">–</b></div><div class="kv wx" id="wxBox" hidden title="Echter Tageswert: DWD, Station Berlin-Tempelhof"><small>Wetter</small><b id="wx" class="num">–</b></div>
  <div id="speed" role="group" aria-label="Geschwindigkeit"><button type="button" data-s="0" title="Pause (Leertaste)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></svg></button><button type="button" data-s="1" title="Normal (Taste 1)" aria-label="Normal"><svg viewBox="0 0 24 24"><path class="f" d="M8 5l11 7-11 7z"/></svg></button><button type="button" data-s="2" title="Schnell (Taste 2)" aria-label="Schnell"><svg viewBox="0 0 24 24"><path class="f" d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg></button><button type="button" data-s="3" title="Sehr schnell (Taste 3)" aria-label="Sehr schnell"><svg viewBox="0 0 24 24"><path class="f" d="M1 6l7.5 6L1 18zM8.5 6l7.5 6-7.5 6zM16 6l7.5 6-7.5 6z"/></svg></button></div></div>
  <div class="kpis">
  <div class="kv"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 4.5a3 3 0 0 1 0 6M18 14c2 .6 3.5 2.8 3.5 6"/></svg><span><small>Einwohner</small><b id="pop" class="num">0</b></span></div>
@@ -261,7 +265,10 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
   <p>Echt sind die Luftbilder von 1959 und 1969, die Grundrisse der Häuser, die Umrisse in der Ansicht „Echte Bebauung“ samt ihren Baujahr-Zeiträumen und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
   <p>Die Einfärbung des Luftbilds (Acker gelblich bis braun, Gärten und Siedlung hellgrün, Bäume und Wald dunkelgrün) ist eine Deutung: geschätzt aus Helligkeit und Körnung des Schwarz-Weiß-Bildes, nicht aus Quellen. Wie es 1959 wirklich aussah, zeigt sie nicht; sie hilft nur, Flächen zu unterscheiden. Abschalten im Feld „Ansicht“.</p>
   <p>Die Bäume von 1959 sind ebenfalls eine Deutung: dunkle, runde Flecken im Luftbild gelten als Baumkrone (rund 15.600), dichte Gehölze sind auf einem 8-m-Raster ergänzt. Höhe aus der Kronengröße geschätzt. Hecken oder Schatten können darunter sein, einzelne Bäume fehlen. Wo du baust, verschwinden sie; die Planierraupe räumt sie ab. Abschalten im Feld „Ansicht“.</p>
-  <p>Tageszeit, Schnee im Januar und Februar, kahle Bäume im Winter, Fußgänger, Wartende an Haltestellen, Baustellen mit Grube, Rohbau und Kran sowie die Geräusche sind Spielbild, kein Abbild. Die Geräusche werden im Browser erzeugt (Taste <kbd>M</kbd>).</p>
+  <p>Das Wetter ist echt: Tageswerte des Deutschen Wetterdienstes, Station Berlin-Tempelhof (etwa 5 km entfernt), 1960 bis 1999. Schnee liegt, wenn dort Schnee gemessen wurde; an Tagen mit Niederschlag regnet oder schneit es im Spiel den ganzen Tag, auch wenn es nur kurz war; Wolken dämpfen das Licht. Den Tageswert zeigt die Kopfleiste. Ein Spielmonat hat 30 Tage, der 31. fällt aus.</p>
+  <p>Grenze und Mauer: Verlauf von Vorderlandmauer, Hinterlandmauer und Grenzstreifen nach dem Datensatz „Verlauf der Berliner Mauer, 1989“ (Geoportal Berlin). Bis zum 12. August 1961 zeigt das Spiel nur die Grenzlinie, ab dem 13. August die Anlagen im Stand von 1989; 1961 begann es mit Stacheldraht und Zäunen, ausgebaut wurde über Jahre. Mauerhöhen vereinfacht (3,6 m und 2,9 m). Die DDR-Fläche ist schraffiert und nicht bebaubar.</p>
+  <p>Ansicht „Planung“: freies Bauland an einer Straße (sofort bebaubar), freies Bauland ohne Straße, Häuser von 1959 und Straßen, mit Flächen in Hektar, dazu ein Raster (10 m und 100 m). Das Raster erscheint auch, solange ein Bauwerkzeug gewählt ist.</p>
+  <p>Tageszeit, kahle Bäume im Winter, Fußgänger, Wartende an Haltestellen, Baustellen mit Grube, Rohbau und Kran sowie die Geräusche sind Spielbild, kein Abbild. Die Geräusche werden im Browser erzeugt (Taste <kbd>M</kbd>).</p>
   <p>„Wie es kam“ misst deine Geschossfläche (Grundfläche × Geschosse) an den heutigen ALKIS-Gebäuden im Feld, die nach unseren Daten bis Ende 1975 sicher gebaut waren. Unsicher datierte Häuser zählen nicht.</p>
   <p>Straßennamen stehen nur an Straßen, an denen mindestens zwei Häuser mit belegtem Baujahr bis 1959 stehen; so ist gesichert, dass es die Straße damals gab. Es sind die heutigen Namen aus dem Berliner Straßennetz (Detailnetz), 1959 können manche anders geheißen haben. Ortsteile (Britz, Buckow, Rudow) mit heutigen Grenzen aus ALKIS; die Gropiusstadt ist nicht beschriftet, weil es sie 1960 noch nicht gab. Ein- und ausschalten im Feld „Ansicht“.</p>
   <p>Alles andere ist Spiel: Aufgaben, Stufen, Ereignisse, Haushalte und Lebensphasen, Kosten, Steuern, Nachfrage, Bauformen, Zufriedenheit und Verkehr sind ausgedacht und sagen nichts über die echte Planung der Gropiusstadt. Die echte Bebauung zeigt die Karte.</p></details>
@@ -296,7 +303,7 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
 </div>
 <div id="navHelp" class="glass" hidden><button type="button" class="x" data-close aria-label="Schließen">×</button><h3>Steuerung</h3>
  <dl><dt>Verschieben</dt><dd>linke Maustaste ziehen · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder Pfeiltasten halten · mittlere Maustaste (auch mit Werkzeug)</dd>
- <dt>Zoomen</dt><dd>Mausrad (zur Maus hin)</dd>
+ <dt>Zoomen</dt><dd>Mausrad, weich; zur Maus hin, nahe am Horizont um die Bildmitte</dd>
  <dt>Drehen</dt><dd>rechte Maustaste ziehen (seitlich) · <kbd>Q</kbd><kbd>E</kbd> halten</dd>
  <dt>Blickwinkel</dt><dd>Knöpfe unten rechts: Plan, Vogel, Iso, Nah</dd>
  <dt>Kippen</dt><dd>rechte Maustaste ziehen (hoch/runter) · <kbd>T</kbd><kbd>G</kbd> halten</dd>
@@ -304,8 +311,8 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
  <dt>Bauen</dt><dd>Werkzeug unten wählen, ziehen oder klicken · <kbd>Esc</kbd> beendet</dd>
  <dt>Zeit</dt><dd><kbd>Leertaste</kbd> Pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tempo</dd>
  <dt>Geräusche</dt><dd><kbd>M</kbd> oder Lautsprecher-Knopf (im Browser erzeugt, keine Aufnahmen)</dd></dl>
- <p class="src">Quellen: Luftbild 1959, Ränder 1969, Orthofoto, ALKIS, Detailnetz: Geoportal Berlin, DL-DE-Zero 2.0. Einfärbung und Bäume 1959: Deutung aus dem Luftbild, nicht historisch.</p></div>
-<div id="vign"></div>
+ <p class="src">Quellen: Luftbild 1959, Ränder 1969, Orthofoto, ALKIS, Detailnetz: Geoportal Berlin, DL-DE-Zero 2.0. Mauerverlauf 1989: Geoportal Berlin, DL-DE-Zero 2.0. Wetter: Deutscher Wetterdienst, Station Berlin-Tempelhof, CC BY 4.0. Einfärbung und Bäume 1959: Deutung aus dem Luftbild, nicht historisch.</p></div>
+<canvas id="wxc" aria-hidden="true"></canvas><div id="vign"></div><div id="cmp4" aria-hidden="true"><b data-d="0">N</b><b data-d="90">O</b><b data-d="180">S</b><b data-d="270">W</b></div>
 <div id="tip" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
