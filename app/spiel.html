@@ -229,6 +229,15 @@ body.planer #viewBox{display:none}
 @media (min-width:1200px){#top{flex-wrap:nowrap}#top>*{flex-shrink:0}#top>.sp{flex-shrink:1;min-width:0}
  #top>.clock{flex-shrink:1;min-width:0}.clock>*{flex-shrink:0}.clock>.wx{flex-shrink:1;min-width:40px}.clock .wx b{display:block;max-width:230px}
  #goalChip{flex-shrink:1;min-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+/* Handy und Tablet (bis 900 px), Prüfung 13.12.:
+   Ansichtsfeld war oben und unten verankert (leere hohe Tafel, Knopf hinter der Kopfleiste) -> nur oben, unter der Kopfleiste.
+   Werkzeugleiste war zentriert und lief beidseitig über (Rückgängig nicht erreichbar) -> linksbündig, Kategorien wischbar.
+   Kameraleiste lief links über -> höchstens Bildschirmbreite, wischbar. Datum schrumpfte ins Wetter -> nur das Wetter kürzt. */
+@media (max-width:900px){
+ #viewBox{top:calc(var(--topH,58px) + 18px)!important;bottom:auto!important;max-height:calc(100vh - var(--topH,58px) - var(--barH,62px) - 120px)}
+ #dock{align-items:stretch!important}#dock .drow{min-width:0;max-width:100%}#ur{flex-shrink:0}#cats{min-width:0;flex:1 1 auto}
+ #nav{max-width:calc(100vw - 20px);overflow-x:auto;scrollbar-width:none}#nav>*{flex-shrink:0}
+ .clock>*{flex-shrink:0}.clock>.wx{flex-shrink:1;min-width:58px}.clock .wx b{display:block}.clock #date{min-width:0!important}.clock{gap:4px 8px;flex-wrap:wrap;min-width:0}}
 </style>
 </head>
 <body>
