@@ -74,7 +74,7 @@ kbd{display:inline-block;font:600 10.5px/1 Inter,system-ui,sans-serif;padding:2p
 #top a.back{display:flex;align-items:center;gap:2px;color:var(--mute);text-decoration:none;font-size:13px;white-space:nowrap;padding:5px 8px 5px 4px;border-radius:9px}#top a.back:hover{color:var(--ink);background:var(--panel2)}
 .badge{background:var(--spec);color:#fff;font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;white-space:nowrap}
 .clock{display:flex;align-items:center;gap:10px;padding-right:14px;border-right:1px solid var(--rule)}
-.clock .kv b{min-width:112px;font:600 15px Jost,sans-serif}.clock .wx b{min-width:0;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.clock .kv b{min-width:112px;font:600 15px Jost,sans-serif}.clock #date{min-width:150px}.clock .wx b{min-width:0;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .kv{display:flex;align-items:center;gap:7px;line-height:1.12}.kv>span{display:flex;flex-direction:column}.kv small{color:var(--mute);font-size:10.5px;letter-spacing:.02em}.kv b{font-size:15px;font-weight:600;white-space:nowrap}.kv .ic{color:var(--mute);width:20px;height:20px}
 .kpis{display:flex;gap:14px;align-items:center}
 #speed{display:flex;gap:2px;background:var(--panel2);border-radius:10px;padding:3px}
@@ -189,6 +189,39 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
  #cats button{min-width:58px;padding:5px 6px;font-size:10.5px}#toolInfo{display:none}#toolRow:not(:has(#toolOpts:not([hidden]))){display:none}
  #viewBox{bottom:auto;top:118px;width:auto;max-width:calc(100vw - 20px)}#viewBox:not([open]){width:auto}body.pc #viewBox{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+#ur{display:flex;gap:2px;padding-right:6px;margin-right:4px;border-right:1px solid var(--rule);align-items:center}#ur button{width:34px;height:34px;border:0;background:none;border-radius:9px;display:grid;place-items:center;color:var(--ink);cursor:pointer}#ur button:hover{background:var(--panel2)}#ur button[disabled]{opacity:.3;cursor:default}#ur .ic{width:18px;height:18px}
+.drow{display:flex;align-items:center}
+/* Ausbau: Planer, Tempo, Rückblick, Engstellen, Erfolge */
+.planbtn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:99px;padding:6px 13px 6px 10px;font:600 13px Jost,sans-serif;background:#1c5fa8;color:#fff;cursor:pointer;white-space:nowrap;box-shadow:0 2px 8px rgba(28,95,168,.35)}
+.planbtn .ic{width:16px;height:16px;stroke:#fff}.planbtn:hover{filter:brightness(1.1)}.planbtn[aria-pressed=true]{background:#0f3d70;box-shadow:inset 0 0 0 2px #fff}
+#speed .bars{display:flex;align-items:flex-end;gap:1px;height:14px}#speed .bars i{width:2px;background:currentColor;border-radius:1px}#speed .bars i.o{opacity:.25}
+#speed button[data-s]:not([data-s="0"]){width:26px}
+#planer{position:fixed;left:10px;top:calc(var(--topH,58px) + 18px);width:322px;max-height:calc(100vh - var(--topH,58px) - 120px);overflow:auto;z-index:4;padding:0 0 8px;font-size:12.5px}
+#planer .plh{position:sticky;top:0;display:flex;align-items:center;gap:10px;padding:11px 12px 10px;background:#1c5fa8;color:#fff;border-radius:var(--r) var(--r) 0 0;z-index:1}
+#planer .plh .ic{width:26px;height:26px;stroke:#fff;flex:none}#planer .plh b{font:600 17px Jost,sans-serif;display:block}#planer .plh small{opacity:.85;font-size:11.5px}#planer .plh .x{margin-left:auto;background:none;border:0;color:#fff;font-size:22px;cursor:pointer}
+#planer section{padding:8px 12px 4px;border-top:1px solid var(--rule)}#planer section:first-of-type{border-top:0}
+#planer h3{font:600 12px Jost,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:2px 0 6px;display:flex;align-items:center}#planer h3 .x{margin-left:auto;background:none;border:0;font-size:18px;color:var(--mute);cursor:pointer}
+#planer p{margin:0 0 6px}#planer .seg button{font-size:11.5px;padding:3px 8px}#planer .seg button[disabled]{opacity:.4}
+#planer .grid2{display:grid;grid-template-columns:1fr auto;gap:3px 10px}#planer .grid2 b{text-align:right;font-variant-numeric:tabular-nums}
+#planer i.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid rgba(0,0,0,.15)}
+#planer .leg{display:flex;flex-wrap:wrap;gap:3px 10px;font-size:11px;color:var(--mute);margin-top:6px}#planer .leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#planer .tips{margin:0;padding-left:17px}#planer .tips li{margin:2px 0}
+#planer table.pt{width:100%;border-collapse:collapse;font-size:11.5px}#planer .pt th{text-align:right;font-weight:600;color:var(--mute);font-size:10.5px;padding:2px 3px}#planer .pt th:first-child,#planer .pt td:first-child{text-align:left}
+#planer .pt td{padding:3px;border-top:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}#planer .pt small{display:block;color:var(--mute);font-size:10.5px}
+#planer .dist{border:1px solid var(--rule);border-radius:9px;padding:6px 8px;margin-bottom:6px}#planer .dh{display:flex;align-items:center;gap:6px}#planer .dh input{flex:1;min-width:0;border:1px solid transparent;background:none;font:600 12.5px inherit;color:var(--ink);padding:2px 4px;border-radius:6px}#planer .dh input:hover,#planer .dh input:focus{border-color:var(--rule);background:var(--panel2)}
+#planer .dh .x{background:none;border:0;font-size:17px;color:var(--mute);cursor:pointer}#planer .pols{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin-top:4px;font-size:11.5px}#planer .pols label{cursor:pointer}
+.tsw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+body.planer #viewBox{display:none}
+#toolOpts .osep{width:1px;align-self:stretch;background:var(--rule);margin:0 4px}
+#rp{position:fixed;top:calc(var(--topH,58px) + 18px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:9px 14px;z-index:6;font-size:13px}
+#rp #rpDate{font:600 18px Jost,sans-serif;min-width:150px}#rp .rpT{width:200px;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}#rp .rpT i{display:block;height:100%;background:#1c5fa8}
+#rp button{border:1px solid var(--rule);background:var(--panel2);border-radius:8px;padding:4px 10px;cursor:pointer}
+.jam{background:#b3261e;color:#fff;font:600 12px Jost,sans-serif;padding:4px 8px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.35);white-space:nowrap;text-align:center;pointer-events:none}.jam small{display:block;font-weight:400;font-size:10.5px;opacity:.9}
+#mile .mst{display:flex;flex-direction:column;gap:3px;margin-bottom:8px;font-size:12.5px}#mile .mbar{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}#mile .mbar i{display:block;height:100%;background:#2e9e5b}
+#mile .ach{display:flex;flex-wrap:wrap;gap:4px}#mile .ach span{font-size:11px;padding:2px 7px;border-radius:99px;border:1px dashed var(--rule);color:var(--mute)}#mile .ach span.ok{border:1px solid #2e9e5b;color:var(--ink);background:rgba(46,158,91,.12)}
+#bud .budr{display:grid;grid-template-columns:1fr auto;gap:0 8px;font-size:12.5px;margin-bottom:4px}#bud .budr input{grid-column:1/-1;width:100%}#bud small{font-size:10.5px}
+@media (max-width:1250px){.planbtn{padding:6px 9px}.planbtn .ic{display:none}}
 </style>
 </head>
 <body>
@@ -198,10 +231,11 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
 <header id="top" class="glass">
  <div class="tl"><a class="back" href="./" title="Zurück zur Karte"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="hideS">Karte</span></a>
  <h1>Gropiusstadt planen</h1>
- <span class="badge" title="Ein Spiel auf dem Luftbild von 1959. Regeln und Zahlen sind ausgedacht.">Spielmodus · nicht historisch</span></div>
+ <span class="badge" title="Ein Spiel auf dem Luftbild von 1959. Regeln und Zahlen sind ausgedacht.">Spielmodus · nicht historisch</span>
+ <button type="button" id="planBtn" class="planbtn" aria-pressed="false" title="Planer (P): Bauland, Raster, Karten, Fläche prüfen, Messen, Bezirke, Rückblick"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg>Planer</button></div>
  <span class="sp"></span>
  <div class="clock"><div class="kv"><small>Datum</small><b id="date" class="num">–</b></div><div class="kv wx" id="wxBox" hidden title="Echter Tageswert: DWD, Station Berlin-Tempelhof"><small>Wetter</small><b id="wx" class="num">–</b></div>
- <div id="speed" role="group" aria-label="Geschwindigkeit"><button type="button" data-s="0" title="Pause (Leertaste)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></svg></button><button type="button" data-s="1" title="Normal (Taste 1)" aria-label="Normal"><svg viewBox="0 0 24 24"><path class="f" d="M8 5l11 7-11 7z"/></svg></button><button type="button" data-s="2" title="Schnell (Taste 2)" aria-label="Schnell"><svg viewBox="0 0 24 24"><path class="f" d="M3 5l9 7-9 7zM12 5l9 7-9 7z"/></svg></button><button type="button" data-s="3" title="Sehr schnell (Taste 3)" aria-label="Sehr schnell"><svg viewBox="0 0 24 24"><path class="f" d="M1 6l7.5 6L1 18zM8.5 6l7.5 6-7.5 6zM16 6l7.5 6-7.5 6z"/></svg></button></div></div>
+ <div id="speed" role="group" aria-label="Geschwindigkeit"><button type="button" data-s="0" title="Pause (Leertaste)" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3.2"/></svg></button><button type="button" data-s="1" title="Tagesablauf: 1 Tag in 40 s, mit Tageszeit (Taste 1)" aria-label="Tagesablauf: 1 Tag in 40 s, mit Tageszeit"><span class="bars"><i style="height:4px"></i><i style="height:6px" class=o></i><i style="height:8px" class=o></i><i style="height:10px" class=o></i><i style="height:12px" class=o></i><i style="height:14px" class=o></i></span></button><button type="button" data-s="2" title="Langsam: 1 Tag in 8 s, mit Tageszeit (Taste 2)" aria-label="Langsam: 1 Tag in 8 s, mit Tageszeit"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px" class=o></i><i style="height:10px" class=o></i><i style="height:12px" class=o></i><i style="height:14px" class=o></i></span></button><button type="button" data-s="3" title="Gemächlich: 1 Tag in 1,5 s (Taste 3)" aria-label="Gemächlich: 1 Tag in 1,5 s"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px" class=o></i><i style="height:12px" class=o></i><i style="height:14px" class=o></i></span></button><button type="button" data-s="4" title="Normal (Taste 4)" aria-label="Normal"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i><i style="height:12px" class=o></i><i style="height:14px" class=o></i></span></button><button type="button" data-s="5" title="Schnell (Taste 5)" aria-label="Schnell"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i><i style="height:12px"></i><i style="height:14px" class=o></i></span></button><button type="button" data-s="6" title="Sehr schnell (Taste 6)" aria-label="Sehr schnell"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i><i style="height:12px"></i><i style="height:14px"></i></span></button></div></div>
  <div class="kpis">
  <div class="kv"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 4.5a3 3 0 0 1 0 6M18 14c2 .6 3.5 2.8 3.5 6"/></svg><span><small>Einwohner</small><b id="pop" class="num">0</b></span></div>
  
@@ -220,10 +254,15 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
  <section data-pane="stadt">
  <h2>Ziel</h2>
  <div id="goal"></div>
+ <h2>Stufen und Erfolge</h2>
+ <div id="mile"></div>
  <div class="grid2" style="margin-top:10px"><span>Arbeitsplätze</span><b id="jobs" class="num">0</b></div>
  <h2>Haushalt im Monat</h2>
  <div id="budget" class="grid2"></div>
  <label style="display:block;margin-top:8px;font-size:13px">Steuersatz <b id="taxL">10 %</b><input id="tax" type="range" min="5" max="16" step="1" value="10"></label>
+ <h2>Ausstattung der Dienste</h2>
+ <p class="mute" style="font-size:11.5px;margin:0 0 6px">100 % ist normal. Mehr Geld: größere Reichweite, mehr Plätze; weniger spart (Spielregel).</p>
+ <div id="bud"></div>
  <h2>Einwohner</h2>
  <canvas id="spark" width="560" height="92"></canvas>
  <div id="stats" class="grid2"></div>
@@ -265,7 +304,7 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
   <p>Echt sind die Luftbilder von 1959 und 1969, die Grundrisse der Häuser, die Umrisse in der Ansicht „Echte Bebauung“ samt ihren Baujahr-Zeiträumen und die Landesgrenze im Süden und Osten (hergeleitet aus dem Rand des Orthofotos 2025). Der Hinweis auf den Mauerbau am 13. August 1961 ist historisch.</p>
   <p>Die Einfärbung des Luftbilds (Acker gelblich bis braun, Gärten und Siedlung hellgrün, Bäume und Wald dunkelgrün) ist eine Deutung: geschätzt aus Helligkeit und Körnung des Schwarz-Weiß-Bildes, nicht aus Quellen. Wie es 1959 wirklich aussah, zeigt sie nicht; sie hilft nur, Flächen zu unterscheiden. Abschalten im Feld „Ansicht“.</p>
   <p>Die Bäume von 1959 sind ebenfalls eine Deutung: dunkle, runde Flecken im Luftbild gelten als Baumkrone (rund 15.600), dichte Gehölze sind auf einem 8-m-Raster ergänzt. Höhe aus der Kronengröße geschätzt. Hecken oder Schatten können darunter sein, einzelne Bäume fehlen. Wo du baust, verschwinden sie; die Planierraupe räumt sie ab. Abschalten im Feld „Ansicht“.</p>
-  <p>Das Wetter ist echt: Tageswerte des Deutschen Wetterdienstes, Station Berlin-Tempelhof (etwa 5 km entfernt), 1960 bis 1999. Schnee liegt, wenn dort Schnee gemessen wurde; an Tagen mit Niederschlag regnet oder schneit es im Spiel den ganzen Tag, auch wenn es nur kurz war; Wolken dämpfen das Licht. Den Tageswert zeigt die Kopfleiste. Ein Spielmonat hat 30 Tage, der 31. fällt aus.</p>
+  <p>Das Wetter ist echt: Tageswerte des Deutschen Wetterdienstes, Station Berlin-Tempelhof (etwa 5 km entfernt), 1960 bis 1999. Schnee liegt, wenn dort Schnee gemessen wurde; an Tagen mit Niederschlag regnet oder schneit es im Spiel den ganzen Tag, auch wenn es nur kurz war; Wolken dämpfen das Licht. Den Tageswert zeigt die Kopfleiste. Der Spielkalender ist der echte: jeder Spieltag ist ein Kalendertag. Bei strengem Frost (höchstens −3 °C am Tag oder 15 cm Schnee) ruhen die Baustellen.</p>
   <p>Grenze und Mauer: Verlauf von Vorderlandmauer, Hinterlandmauer und Grenzstreifen nach dem Datensatz „Verlauf der Berliner Mauer, 1989“ (Geoportal Berlin). Bis zum 12. August 1961 zeigt das Spiel nur die Grenzlinie, ab dem 13. August die Anlagen im Stand von 1989; 1961 begann es mit Stacheldraht und Zäunen, ausgebaut wurde über Jahre. Mauerhöhen vereinfacht (3,6 m und 2,9 m). Die DDR-Fläche ist schraffiert und nicht bebaubar.</p>
   <p>Ansicht „Planung“: freies Bauland an einer Straße (sofort bebaubar), freies Bauland ohne Straße, Häuser von 1959 und Straßen, mit Flächen in Hektar, dazu ein Raster (10 m und 100 m). Das Raster erscheint auch, solange ein Bauwerkzeug gewählt ist.</p>
   <p>Tageszeit, kahle Bäume im Winter, Fußgänger, Wartende an Haltestellen, Baustellen mit Grube, Rohbau und Kran sowie die Geräusche sind Spielbild, kein Abbild. Die Geräusche werden im Browser erzeugt (Taste <kbd>M</kbd>).</p>
@@ -286,13 +325,16 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
 
 <nav id="bot" aria-label="Werkzeuge">
  <div id="tools" class="glass" hidden></div>
- <div id="dock" class="glass"><div id="cats" role="toolbar" aria-label="Werkzeug-Gruppen"></div><div id="toolRow"><div id="toolOpts" class="seg" hidden></div><div id="toolInfo"></div></div></div>
+ <div id="dock" class="glass"><div class="drow"><div id="ur"><button type="button" id="undoB" disabled title="Rückgängig (Strg+Z)" aria-label="Rückgängig"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+ <button type="button" id="redoB" disabled title="Wiederherstellen (Strg+Y)" aria-label="Wiederherstellen"><svg class="ic" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div><div id="cats" role="toolbar" aria-label="Werkzeug-Gruppen"></div></div><div id="toolRow"><div id="toolOpts" class="seg" hidden></div><div id="toolInfo"></div></div></div>
 </nav>
 <div id="nav" class="glass" aria-label="Kamera">
  <button type="button" class="pv" data-n="plan" aria-pressed="false" title="Plan: senkrecht von oben"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 12h16M12 4v16"/></svg><small>Plan</small></button>
  <button type="button" class="pv" data-n="vogel" aria-pressed="false" title="Vogelperspektive: schräg von oben"><svg class="ic" viewBox="0 0 24 24"><path d="M6 19h12l3-9H3z"/><path d="M8 13h8"/></svg><small>Vogel</small></button>
  <button type="button" class="pv" data-n="iso" aria-pressed="false" title="Isometrisch: fast parallel, über Eck"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12 4 7.5"/></svg><small>Iso</small></button>
  <button type="button" class="pv" data-n="nah" aria-pressed="false" title="Nah: flach über der Straße"><svg class="ic" viewBox="0 0 24 24"><path d="M2 20 9 9l4 6 3-4 6 9z"/><circle cx="17" cy="6" r="2"/></svg><small>Nah</small></button>
+ <button type="button" class="pv" data-n="strasse" aria-pressed="false" title="Straße: auf Augenhöhe, weiter Blick"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="7" r="2.5"/><path d="M12 10v6M8 21l4-5 4 5M3 21h18"/></svg><small>Straße</small></button>
+ <button type="button" class="pv" data-n="flug" aria-pressed="false" title="Rundflug: die Kamera kreist langsam (Klick oder Taste beendet)"><svg class="ic" viewBox="0 0 24 24"><path d="M2 13l8-1 4-8 2 1-2 7 6-1 2 2-7 3-3 5-2-1 1-4-8 1z"/></svg><small>Flug</small></button>
  <i class="nsep"></i>
  <button type="button" data-n="rl" title="Nach links drehen (Q, gedrückt halten)" aria-label="Nach links drehen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg></button>
  <button type="button" data-n="nn" title="Gerade ausrichten (am Spielfeld)" aria-label="Gerade ausrichten"><svg class="ic cmp" viewBox="0 0 24 24"><path d="M12 3l4 9h-8z" fill="#d6463a" stroke="#d6463a"/><path d="M12 21l-4-9h8z"/></svg></button>
@@ -305,14 +347,28 @@ body.pc #pTog{background:var(--ink);color:light-dark(#fff,#111);border-color:var
  <dl><dt>Verschieben</dt><dd>linke Maustaste ziehen · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> oder Pfeiltasten halten · mittlere Maustaste (auch mit Werkzeug)</dd>
  <dt>Zoomen</dt><dd>Mausrad, weich; zur Maus hin, nahe am Horizont um die Bildmitte</dd>
  <dt>Drehen</dt><dd>rechte Maustaste ziehen (seitlich) · <kbd>Q</kbd><kbd>E</kbd> halten</dd>
- <dt>Blickwinkel</dt><dd>Knöpfe unten rechts: Plan, Vogel, Iso, Nah</dd>
+ <dt>Blickwinkel</dt><dd>Knöpfe unten rechts: Plan, Vogel, Iso, Nah, Straße, Rundflug</dd>
  <dt>Kippen</dt><dd>rechte Maustaste ziehen (hoch/runter) · <kbd>T</kbd><kbd>G</kbd> halten</dd>
  <dt>Schneller</dt><dd><kbd>Umschalt</kbd> dazu halten</dd>
  <dt>Bauen</dt><dd>Werkzeug unten wählen, ziehen oder klicken · <kbd>Esc</kbd> beendet</dd>
- <dt>Zeit</dt><dd><kbd>Leertaste</kbd> Pause · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Tempo</dd>
+ <dt>Zeit</dt><dd><kbd>Leertaste</kbd> Pause · <kbd>1</kbd> bis <kbd>6</kbd> Tempo; bei 1 und 2 läuft die Tageszeit mit dem Kalender</dd>
+ <dt>Planer</dt><dd><kbd>P</kbd> oder Knopf oben: Bauland, Raster, Karten, Fläche prüfen, Messen, Bezirke</dd>
+ <dt>Rückgängig</dt><dd><kbd>Strg</kbd>+<kbd>Z</kbd> · Wiederherstellen <kbd>Strg</kbd>+<kbd>Y</kbd></dd>
  <dt>Geräusche</dt><dd><kbd>M</kbd> oder Lautsprecher-Knopf (im Browser erzeugt, keine Aufnahmen)</dd></dl>
  <p class="src">Quellen: Luftbild 1959, Ränder 1969, Orthofoto, ALKIS, Detailnetz: Geoportal Berlin, DL-DE-Zero 2.0. Mauerverlauf 1989: Geoportal Berlin, DL-DE-Zero 2.0. Wetter: Deutscher Wetterdienst, Station Berlin-Tempelhof, CC BY 4.0. Einfärbung und Bäume 1959: Deutung aus dem Luftbild, nicht historisch.</p></div>
 <canvas id="wxc" aria-hidden="true"></canvas><div id="vign"></div><div id="cmp4" aria-hidden="true"><b data-d="0">N</b><b data-d="90">O</b><b data-d="180">S</b><b data-d="270">W</b></div>
+<aside id="planer" class="glass" hidden aria-label="Planer">
+ <div class="plh"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><div><b>Planer</b><small>Du planst die Siedlung. Raster 10 m, kräftig 100 m.</small></div><button type="button" class="x" data-close aria-label="Planer schließen">×</button></div>
+ <section><h3>Bauland</h3><div id="plLand" class="grid2"></div></section>
+ <section><h3>Karte</h3><div id="plMaps" class="seg"></div><div id="plLeg" class="leg"></div></section>
+ <section><h3>Werkzeuge</h3><div id="plTools" class="seg"></div></section>
+ <section id="plRes" hidden></section>
+ <section><h3>Was fehlt</h3><ul id="plTips" class="tips"></ul></section>
+ <section><h3>Vorlage</h3><p class="mute">Die echte Gropiusstadt als Umriss über deinem Plan.</p><div class="seg"><button type="button" id="plGhost" aria-pressed="false">Umriss zeigen</button><span id="plGY" class="seg"><button type="button" data-y="1969">1969</button><button type="button" data-y="1975">1975</button><button type="button" data-y="2025">heute</button></span></div></section>
+ <section><h3>Bezirke</h3><div id="plDist"></div></section>
+ <section><h3>Rückblick</h3><p class="mute">Deine Stadt im Zeitraffer, Monat für Monat.</p><div class="seg"><button type="button" data-rp="plain">Abspielen</button><button type="button" data-rp="real">mit echter Bebauung</button></div></section>
+</aside>
+<div id="rp" class="glass" hidden><b>Rückblick</b><span id="rpDate"></span><div class="rpT"><i id="rpBar"></i></div><span id="rpInfo" class="mute"></span><span id="rpMode" class="mute"></span><button type="button" id="rpStop">Beenden</button></div>
 <div id="tip" hidden></div>
 <div id="toast" role="status" aria-live="polite"></div>
 

@@ -17,7 +17,7 @@ const URL=process.env.URL||'http://localhost:8766/spiel.html',OUT=process.argv[2
   G.apply('s_heiz',[col-6,H-23],[col-6,H-23]);G.apply('s_schule',[col+6,H-44],[col+6,H-44]);G.apply('s_park',[col-6,H-64],[col-6,H-64]);
   G.apply('metro',[col-2,H-1],[col-2,H-45]);G.apply('s_bahnhof',[col-2,H-42],[col-2,H-42]);
   G.apply('curve1',[col+40,H-20],[col+75,H-80],[col+75,H-20]);G.apply('road1',[col+40,H-40],[col+70,H-60]);
-  G.setSpeed(3);return{col,B:G.S.B.map(b=>b.s),money:G.S.money}});
+  G.setSpeed(6);return{col,B:G.S.B.map(b=>b.s),money:G.S.money}});
  console.log('gebaut',r);
  await p.evaluate(c=>{const ll=window.GS;},r.col);
  await p.waitForTimeout(40000);

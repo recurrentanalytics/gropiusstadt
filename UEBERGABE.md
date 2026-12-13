@@ -338,6 +338,19 @@ Ein Städtebau-Spiel auf dem Luftbild von 1959, erreichbar über den magentafarb
   - *Planung*: Ansicht „Planung“ (schaltet auf Draufsicht): frei an Straße (sofort bebaubar), frei ohne Straße, Häuser 1959, Straßen, mit Hektar in der Legende (`PLAN`). Raster-Shader (`gridMesh`, 10 m und 100 m, Linienbreite nach Bildschirm) in der Planung und abgeschwächt bei gewähltem Bauwerkzeug.
   - *Kamera*: eigenes Mausrad-Zoomen (`ZM`, `zoomStep`): Ziel-Zoom gedämpft im Bildtakt, Schritt je Ereignis begrenzt; zur Maus hin nur, wenn der Punkt unter der Maus höchstens 1,6 Bildschirmhöhen entfernt ist, sonst um die Bildmitte (vorher sprang die Kamera bei schräger Sicht zum Horizont). Kamera auf Spielfeld + 1,5 km begrenzt (`setMaxBounds`), Schwung beim Ziehen gedrosselt, Tastatur weich anlaufend und bei Schrägsicht langsamer.
   - *Himmelsrichtungen*: N, O, S, W groß am Bildrand (`cmp4`), drehen mit der Kamera.
+- **Seit 13.12. (fünfzehnter Stand, Planer und Ausbau):**
+  - *Kalender*: `dateOf` rechnet jetzt echte Kalendertage ab 1.1.1960 (vorher 30-Tage-Monate); Monatsschritt beim Monatswechsel (`monKey`). Kopfleiste zeigt das Datum mit Tag, bei den Tempostufen 1 und 2 auch die Uhrzeit. Alte Spielstände laufen weiter, das Datum verschiebt sich dabei leicht.
+  - *Tempo*: sechs Stufen (`DAY_MS`): 1 Tag in 40 s, 8 s, 1,5 s, dann wie bisher normal, schnell, sehr schnell; Tasten 1–6. Bei 1 und 2 folgt die Tageszeit der Spieluhr (Tag und Nacht mit dem echten Tageswetter).
+  - *Frost aus DWD-Daten*: an Tagen mit höchstens −3 °C oder 15 cm Schnee ruhen Baustellen und Wachstum (`frostDay`); Meldung ab drei Tagen und beim Tauwetter. Zufälliger „Harter Winter“ nur noch ohne Wetterdaten. Neu in `chron`: 7.11.1962 Grundsteinlegung (belegt, `app/claims.json`).
+  - *Planer* (Knopf „Planer“ in der Kopfleiste, Taste P, Gruppe „Planen“ unten): Bauland in Hektar, Kartenwahl, Werkzeuge, Hinweise „Was fehlt“, Vorlage (echte Gropiusstadt 1969/1975/heute als Umriss), Bezirke, Rückblick. Raster immer an. Werkzeuge: *Fläche prüfen* (Größe, frei, Bestand; Wohnungen, Menschen, Schulen und Kitas je Bauform nach den Spielregeln; Abstand nach Norden nach der 22°-Regel), *Messen* (Strecke, Fläche), *Bezirke*.
+  - *Neue Karten*: Bodenwert, Lärm, Zu Fuß, Versorgungslücken, Bezirke (`derive`, `DV`; Spielwerte).
+  - *Bezirke* (`S.dist`, `S.D`): malen oder aufziehen; Regeln Keine Hochhäuser, Mehr Grün, Tempo 30, Gewerbe fördern; Wirkung in `spiel-sim.js` (`polOf`) und beim Wachsen/Fahren.
+  - *Verkehr*: Werkzeug Aufwerten/Abstufen (ganze Abschnitte), Ampel (`S.sig`, Phasen, Autos halten bei Rot; Kreuzungen ohne Ampel stauen bei viel Verkehr), Engstellen als Marken in der Ansicht Verkehr.
+  - *Ausstattung der Dienste* (`S.bud`, 50–150 %): Reichweite, Plätze, Kosten.
+  - *Rückgängig/Wiederholen* (Strg+Z/Y, Knöpfe in der Kameraleiste, 40 Schritte; Zeit, Meldungen, Steuern bleiben), *Pinsel* 10–90 m für Zonen, Abriss, Bäume, Bezirke.
+  - *Rückblick*: Zeitraffer nach Baudatum (`b.d0`, `seg.d`), wahlweise mit echter Bebauung des jeweiligen Jahres als Umriss. Abriss von Häusern von 1959 hat kein Datum und zeigt sich gleich.
+  - *Kamera*: Straße (Augenhöhe, `maxPitch` 85) und Rundflug.
+  - *Stufen und Erfolge* im Reiter Stadt (`ACH`).
 - **Testschnittstelle:** `window.GS` (`apply(werkzeug, [i,j], [i,j])`, `setSpeed`, `select`, `cellLL`, `map`, `S`, `stat`).
 - **Test:** `pipeline/scripts/spiel1.js [Ausgabeordner]` (Server auf 8766, `SWIFT=1`): baut eine kleine Siedlung, lässt 40 s laufen, zieht eine Straße mit der Maus, klickt ein Gebäude an. Am 12.12. bestanden: rund 180 Gebäude, 6.000–10.000 Einwohner nach anderthalb Spieljahren, keine Fehler.
 - **Ideen für später:** Bezirke mit eigenen Regeln, Szenarien („Baue 15.000 Wohnungen bis 1975“), Vergleichsansicht mit der echten Bebauung als Umriss.
