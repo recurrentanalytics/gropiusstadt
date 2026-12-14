@@ -47,6 +47,7 @@ A = ap.parse_args()
 NX, NY = map(int, A.kacheln.lower().split('x'))
 S = 1000 / A.massstab if A.massstab else A.breite * NX / FW  # mm je Meter
 MASS = round(1000 / S); T = A.platte; RI = A.rille
+HSUF = '' if A.hoehe == 1 else f'_hoehe{A.hoehe:g}x'.replace('.', ',')   # Überhöhung steht im Dateinamen
 W, H = FW * S, FH * S; tw, th = W / NX, H / NY
 assert tw <= 180 and th <= 180, f'Kachel {tw:.1f} × {th:.1f} mm passt nicht auf 180 × 180'
 print(f'Maßstab 1:{MASS}, Kachel {tw:.1f} × {th:.1f} mm, gesamt {W:.0f} × {H:.0f} mm')
@@ -205,7 +206,13 @@ if not A.ohne_titel and bb.area > 5e4:
     teile += [box(ax + bl * i / 5 - 0.4 * k, ay, ax + bl * i / 5 + 0.4 * k, ay + (3.0 if i in (0, 5) else 2.2) * k) for i in range(6)]
     teile += [text('0', 3.6 * k, ax, ay + 4.4 * k, 'l', 700), text(f'{bar_m} m', 3.6 * k, ax + bl, ay + 4.4 * k, 'r', 700)]
     y2 = ay + 12.0 * k
-    teile.append(text(f'Berlin-Neukölln · 1:{MASS}', 4.6 * k, ax, y2, 'l', 700))
+    zeile = f'Berlin-Neukölln · 1:{MASS}'
+    if A.hoehe != 1:                                           # Überhöhung steht auf dem Modell, sie ist nicht maßstäblich
+        zeile += f' · Höhen {A.hoehe:g}-fach'.replace('.', ',')
+    cap2 = 4.6 * k
+    b2 = text(zeile, cap2, ax, y2, 'l', 700).bounds
+    if b2[2] - b2[0] > bl: cap2 *= bl / (b2[2] - b2[0])          # nicht breiter als die Maßstabsleiste
+    teile.append(text(zeile, cap2, ax, y2, 'l', 700))
     teile.append(text('GROPIUSSTADT', 9.2 * k, ax, y2 + 8.5 * k))
     nx_, ny_ = ax + bl + 8 * k, ay                             # Nordpfeil rechts neben der Leiste
     teile.append(Polygon([(nx_, ny_), (nx_ + 3 * k, ny_ + 11 * k), (nx_ + 6 * k, ny_), (nx_ + 3 * k, ny_ + 2.8 * k)]))
@@ -227,7 +234,7 @@ if steck:
         fuss = steck['whole'] ^ ext(steck['part'].buffer(-c - 0.15, join_style='mitre'), -T, -T + 0.5)   # Fase gegen den Elefantenfuß
         p = oben + fuss; b = p.bounding_box()
         plugs.append(p.translate([-b[0] + i * (steck['mm'][1] + 8), -b[1], T]))
-    pl = union_all(plugs); stl(f'{A.out}/steckhaus_6x_1zu{MASS}.stl', pl); b = pl.bounding_box()
+    pl = union_all(plugs); stl(f'{A.out}/steckhaus_6x_1zu{MASS}{HSUF}.stl', pl); b = pl.bounding_box()
     print(f'Steckhaus-Datei: 6 Stück, Spiel {SPIEL} mm, Datei {b[3] - b[0]:.1f} × {b[4] - b[1]:.1f} × {b[5] - b[2]:.2f} mm, davon Zapfen {T} mm')
 
 # ---------------------------------------------------------------- Verbinder (Schwalbenschwanz) auf der Unterseite
@@ -263,7 +270,7 @@ for iy in range(NY - 1, -1, -1):
             lab = affinity.scale(lab, -1, 1, origin=(0, 0))    # von unten gelesen richtig herum, Norden bleibt oben
             part = part - ext(affinity.translate(lab, x0 + tw / 2 + 4, y0 + th / 2 - 4.5), -T - 1, -T + 0.4)
         part, nteile, splitter = sauber(part.translate([-x0, -y0, T]))   # auf das Bett: Ecke im Ursprung, Unterseite z=0
-        path = f'{A.out}/{name}_1zu{MASS}.stl'; n = stl(path, part); b = part.bounding_box()
+        path = f'{A.out}/{name}_1zu{MASS}{HSUF}.stl'; n = stl(path, part); b = part.bounding_box()
         hat = bool(steck) and box(x0, y0, x0 + tw, y0 + th).contains(steck['part'].centroid)
         info.append(dict(datei=os.path.basename(path), dreiecke=n, mm=[round(b[3] - b[0], 1), round(b[4] - b[1], 1), round(b[5] - b[2], 2)],
                          volumen_cm3=round(part.volume() / 1000, 1), geschlossen=part.status() == m3.Error.NoError, teile=nteile,
