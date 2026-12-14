@@ -43,6 +43,7 @@ ap.add_argument('--min-mm', type=float, default=0.45, help='kleinste druckbare B
 ap.add_argument('--steck', type=int, default=-1, help='id des Gebäudes in buildings.geojson, das steckbar wird')
 ap.add_argument('--steck-teil', default='1/1', help='k/n: k-ter von n gleichen Abschnitten, vom Südende gezählt')
 ap.add_argument('--grenze', default='', help='Name eines Ortsteils, dessen Grenze als gestrichelte Rille erscheint, z. B. Gropiusstadt')
+ap.add_argument('--roh', action='store_true', help='nichts bereinigen: auch Teile unter Düsenbreite bleiben im Modell')
 ap.add_argument('--ohne-titel', action='store_true')
 ap.add_argument('--ohne-verbinder', action='store_true')
 A = ap.parse_args()
@@ -68,6 +69,15 @@ def ext(g, z0, z1): return cs(g).extrude(z1 - z0).translate([0, 0, z0])
 def union_all(L):
     while len(L) > 1: L = [m3.Manifold.batch_boolean(L[i:i + 64], m3.OpType.Add) for i in range(0, len(L), 64)]
     return L[0]
+def schmal(part, z0):
+    """Volumen (mm³) oberhalb z0, das im Schnitt schmaler als 0,34 mm ist, und die Zahl der betroffenen Schichten."""
+    v = 0.0; n = 0; k = 0; top = part.bounding_box()[5]
+    while z0 + (k + 0.5) * LH < top:
+        c = part.slice(z0 + (k + 0.5) * LH); d = c - c.offset(-0.17, m3.JoinType.Miter, 2.0).offset(0.17, m3.JoinType.Miter, 2.0)
+        d = d.offset(-0.005, m3.JoinType.Miter, 2.0).offset(0.005, m3.JoinType.Miter, 2.0)
+        if d.area() > 1e-4: v += d.area() * LH; n += 1
+        k += 1
+    return round(v, 2), n
 def sauber(man):
     """Splitter ohne Volumen entfernen. Liefert (Körper, Zahl der Teile, Zahl der Splitter)."""
     teile = man.decompose(); gross = [q for q in teile if q.volume() > 1e-3]
@@ -175,6 +185,36 @@ if steck_roofs:
                  laenge_haus_m=round(L, 1))
     print(f'Steckhaus: Gebäude {A.steck} ({L:.1f} m lang), Teil {A.steck_teil} vom Südende: {steck["m"]} m = {steck["mm"]} mm, Mitte {steck["mitte_m"]}')
 
+# ---------------------------------------------------------------- Bereinigen: was schmaler ist als eine Druckbahn
+# Der Slicer druckt Teile unter etwa 0,34 mm Breite entweder gar nicht oder breiter als im Modell. Das gibt Fäden, Pickel,
+# wackelige Nadeln und an den Plattennähten Überstände. Deshalb wird je Druckschicht und je Kachel alles entfernt, was im
+# Schnitt schmaler als NZ ist, und zwar von dieser Schicht an aufwärts. Die Häuser sind ein Höhenfeld (Prismen unter den
+# Dächern): Über einem schmalen Teil liegt nie etwas Breiteres. Es fallen nur Details weg, die der Drucker nicht kann.
+NZ = 0.36
+def offen(c, r):                                             # Öffnung mit spitzen Ecken: rechte Winkel bleiben exakt erhalten
+    return c.offset(-r, m3.JoinType.Miter, 2.0).offset(r, m3.JoinType.Miter, 2.0)
+kachel_cs = [m3.CrossSection.square([tw, th]).translate([ix * tw, iy * th]) for ix in range(NX) for iy in range(NY)]
+bereinigt = None
+if not A.roh:
+    t0 = time.time(); v0 = city.volume(); gaenge = []
+    for gang in range(2):                                    # zweiter Gang für Reste; mehr Gänge nagen nur noch an den Ansätzen
+        ztop = city.bounding_box()[5] + 1; weg = []; k = 0
+        while (k + 0.5) * LH < ztop:
+            sl = city.slice((k + 0.5) * LH)
+            for q in kachel_cs:
+                c = sl ^ q
+                if c.is_empty(): continue
+                d = offen(c - offen(c, NZ / 2), 0.01)        # ohne Rechenrauschen entlang der Kanten
+                if d.area() > 1e-4:
+                    # 0,03 mm größer ausschneiden: sonst bleiben an den Rändern hauchdünne Häute und Spitzen stehen
+                    weg.append(d.offset(0.03, m3.JoinType.Miter, 2.0).extrude(ztop - k * LH).translate([0, 0, k * LH]))
+            k += 1
+        if not weg: break
+        v1 = city.volume(); city = city - union_all(weg); gaenge.append(round(v1 - city.volume(), 1))
+        if gaenge[-1] < 0.5: break
+    bereinigt = dict(grenze_mm=NZ, gaenge_mm3=gaenge, volumen_mm3=round(v0 - city.volume(), 1), anteil=round(1 - city.volume() / v0, 5))
+    print(f'Bereinigt: {bereinigt}, {time.time() - t0:.0f} s')
+
 # ---------------------------------------------------------------- Grundplatte: Straßen, Brandenburg, Titel
 feld = box(0, 0, FW, FH)
 BREITE = {'I': 22, 'II': 16, 'III': 12, 'IV': 10, 'V': 7}   # schematisch nach Straßenklasse, Meter
@@ -195,7 +235,12 @@ berlin = unary_union([affinity.translate(geom(f['geometry']), -X0, -Y0).buffer(0
 bb = feld.difference(berlin.buffer(1)).buffer(0)             # Brandenburg im Feld
 if not bb.is_empty: bb = max(getattr(bb, 'geoms', [bb]), key=lambda g: g.area)
 print(f'Straßen: {len(polys)} Abschnitte · Brandenburg {bb.area / 1e4:.1f} ha')
-plate = m3.Manifold.cube([W, H, T]).translate([0, 0, -T]) - ext(mm(unary_union([roads, bb])), -RI, 1)
+senke = cs(mm(unary_union([roads, bb])))
+if not A.roh:                                                # Geländestege unter Düsenbreite zwischen zwei Rillen oder an der Naht absenken
+    for q in kachel_cs:
+        g = q - senke; d = offen(g - offen(g, NZ / 2), 0.01)
+        if d.area() > 1e-4: senke = senke + d
+plate = m3.Manifold.cube([W, H, T]).translate([0, 0, -T]) - senke.extrude(1 + RI).translate([0, 0, -RI])
 model = plate + city
 
 GW, GD, GL, GT = 0.9, 3.2, 1.6, raster(1.12)                 # Grenzrille: Breite, Strichlänge, Lücke, Tiefe unter dem Gelände (mm)
@@ -323,7 +368,7 @@ for iy in range(NY - 1, -1, -1):
         hat = bool(steck) and box(x0, y0, x0 + tw, y0 + th).contains(steck['part'].centroid)
         info.append(dict(datei=os.path.basename(path), dreiecke=n, mm=[round(b[3] - b[0], 1), round(b[4] - b[1], 1), round(b[5] - b[2], 2)],
                          volumen_cm3=round(part.volume() / 1000, 1), geschlossen=part.status() == m3.Error.NoError, teile=nteile,
-                         splitter_entfernt=splitter, steckloch=hat))
+                         splitter_entfernt=splitter, steckloch=hat, schmal_mm3=schmal(part, T)[0]))
         print(info[-1])
 if steck:                                                    # Probestück 50 × 50 mm um das Steckhaus: Passung, Farbe und Höhen vorab prüfen
     c = steck['part'].centroid; P = 25
@@ -332,4 +377,4 @@ if steck:                                                    # Probestück 50 ×
     print(f'Probestück: {b[3] - b[0]:.0f} × {b[4] - b[1]:.0f} × {b[5] - b[2]:.1f} mm, geschlossen {probe.status() == m3.Error.NoError}')
 json.dump(dict(massstab=MASS, mm_je_m=S, ueberhoehung=A.hoehe, schicht_mm=LH, platte_mm=T, rille_mm=RI, titel_mm=TH, gebaeude=len(solids), weggelassen_zu_klein=n_klein,
                steckhaus=None if not steck else dict(id=A.steck, teil=A.steck_teil, mm=steck['mm'], m=steck['m'], mitte_m=steck['mitte_m'], spiel_mm=SPIEL),
-               titel=titel_info, grenze=grenze_info, verbinder=len(taschen), kacheln=info), open(f'{A.out}/info.json', 'w'), indent=1, ensure_ascii=False)
+               titel=titel_info, grenze=grenze_info, bereinigt=bereinigt, verbinder=len(taschen), kacheln=info), open(f'{A.out}/info.json', 'w'), indent=1, ensure_ascii=False)
