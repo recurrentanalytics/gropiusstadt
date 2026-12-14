@@ -84,6 +84,75 @@ def sauber(man):
     """Splitter ohne Volumen entfernen. Liefert (Körper, Zahl der Teile, Zahl der Splitter)."""
     teile = man.decompose(); gross = [q for q in teile if q.volume() > 1e-3]
     return (union_all(gross) if len(gross) > 1 else gross[0]), len(gross), len(teile) - len(gross)
+# ---- Netz reparieren: Kanten, die nicht genau zwei Flächen haben
+# Slicer (Bambu Studio) melden sie als „non-manifold edge“ und „reversed faces“. Geprüft wird mit den auf float32 gerundeten
+# Ecken, wie sie in der STL-Datei stehen. Zwei Ursachen:
+#  - Kneifstellen: Zwei Körper (oder zwei Hohlräume) berühren sich nur an einer senkrechten Kante. Dort kommt eine 0,12 mm
+#    dicke Säule dazu, aus der Berührung wird eine echte Verbindung.
+#  - Häute: hauchdünne Reste (unter 0,01 mm), deren zwei Seiten beim Runden zusammenfallen. Sie werden mit 0,02 mm Abstand
+#    weggeschnitten.
+def netzfehler(man):
+    """(Kneifstellen als (x, y, z0, z1), Kanten mit falscher Flächenzahl als Punktpaare, doppelte Dreiecke als Punkttripel)"""
+    me = man.to_mesh(); v = np.asarray(me.vert_properties)[:, :3].astype(np.float32); f = np.asarray(me.tri_verts)
+    u, inv = np.unique(v, axis=0, return_inverse=True); f = inv.reshape(-1)[f]
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1); ue, cnt = np.unique(e, axis=0, return_counts=True)
+    a, b = u[ue[:, 0]], u[ue[:, 1]]; senk = (a[:, 0] == b[:, 0]) & (a[:, 1] == b[:, 1])
+    falsch = np.stack([a[cnt != 2], b[cnt != 2]], 1)
+    uf, fc = np.unique(np.sort(f, axis=1), axis=0, return_counts=True); dop = u[uf[fc > 1]]
+    a, b, c = a[senk], b[senk], cnt[senk]; z0 = np.minimum(a[:, 2], b[:, 2]); z1 = np.maximum(a[:, 2], b[:, 2])
+    o = np.lexsort((z0, a[:, 1], a[:, 0])); out = []; i = 0
+    while i < len(o):                                        # je Lot (x, y): wo liegen zwei Kanten übereinander?
+        j = i
+        while j + 1 < len(o) and a[o[j + 1], 0] == a[o[i], 0] and a[o[j + 1], 1] == a[o[i], 1]: j += 1
+        if j > i or c[o[i]] > 2:
+            ev = sorted([(z0[k], c[k] // 2) for k in o[i:j + 1]] + [(z1[k], -(c[k] // 2)) for k in o[i:j + 1]]); n = 0; start = None
+            for z, d in ev:
+                if n < 2 <= n + d: start = z
+                if n >= 2 > n + d and z > start: out.append((float(a[o[i], 0]), float(a[o[i], 1]), float(start), float(z)))
+                n += d
+        i = j + 1
+    return out, falsch, dop
+def fuelle(man):
+    """Eingeschlossene Hohlräume entfernen (Netzteile mit negativem Volumen; Zusammenhang über die gerundeten Ecken,
+    so wie ein Slicer die Datei liest). Liefert (Körper, Zahl der gefüllten Hohlräume)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    me = man.to_mesh(); vp = np.asarray(me.vert_properties); f = np.asarray(me.tri_verts)
+    u, inv = np.unique(vp[:, :3].astype(np.float32), axis=0, return_inverse=True); g = inv.reshape(-1)[f]
+    n, lab = connected_components(coo_matrix((np.ones(2 * len(g)), (np.r_[g[:, 0], g[:, 1]], np.r_[g[:, 1], g[:, 2]])), shape=(len(u), len(u))), directed=False)
+    if n == 1: return man, 0
+    t = vp[:, :3][f].astype(np.float64); fl = lab[g[:, 0]]
+    vk = np.bincount(fl, weights=np.einsum('ij,ij->i', t[:, 0], np.cross(t[:, 1], t[:, 2])) / 6, minlength=n); weg = np.where(vk < 0)[0]
+    if not len(weg): return man, 0
+    f2 = f[~np.isin(fl, weg)]; used = np.unique(f2); idx = np.full(len(vp), -1); idx[used] = np.arange(len(used))
+    return m3.Manifold(m3.Mesh(vp[used].astype(np.float32), idx[f2].astype(np.uint32))), len(weg)
+def repariere(man, runden=14):
+    """Liefert (Körper, Protokoll je Runde (Kneifstellen, falsche Kanten, doppelte Dreiecke), verbleibende Fehler)."""
+    assert man.status() == m3.Error.NoError
+    R = 0.02
+    def kapsel(p, q):                                        # Quader um eine Kante
+        d = q - p; d = d / np.linalg.norm(d); h = np.array([1.0, 0, 0]) if abs(d[0]) < 0.9 else np.array([0, 1.0, 0])
+        s = np.cross(d, h); s /= np.linalg.norm(s); t = np.cross(d, s)
+        return m3.Manifold.hull_points(np.array([m + x * R * s + y * R * t for m in (p - d * R, q + d * R) for x in (-1, 1) for y in (-1, 1)]))
+    def scheibe(tri):                                        # Scheibe um ein Dreieck
+        n = np.cross(tri[1] - tri[0], tri[2] - tri[0]); ln = np.linalg.norm(n)
+        if ln < 1e-12: return None
+        n /= ln; c = tri.mean(0); P = [q + (q - c) / max(np.linalg.norm(q - c), 1e-9) * 1.5 * R for q in tri]
+        return m3.Manifold.hull_points(np.array([q + s * R * n for q in P for s in (-1, 1)]))
+    prot = []
+    for _ in range(runden):
+        K, falsch, dop = netzfehler(man)
+        if not K and not len(falsch): break
+        prot.append((len(K), len(falsch), len(dop)))
+        if K:
+            man = man + union_all([m3.CrossSection.square([0.12, 0.12], True).rotate(17).extrude(z1 - z0).translate([x, y, z0]) for x, y, z0, z1 in K])
+            continue
+        weg = [w for w in (scheibe(t.astype(float)) for t in dop) if w is not None] + [kapsel(a.astype(float), b.astype(float)) for a, b in falsch]
+        man = sauber(man - union_all(weg))[0]
+    man, hohl = fuelle(man)                                  # ein Schnitt mitten im Körper hinterlässt eine winzige Blase
+    if hohl: prot.append(('Hohlräume gefüllt', hohl))
+    K, falsch, dop = netzfehler(man)
+    return man, prot, len(K) + len(falsch)
 def stl(path, man):
     me = man.to_mesh(); v = np.asarray(me.vert_properties)[:, :3]; f = np.asarray(me.tri_verts)
     tri = v[f]; n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]); n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
@@ -370,7 +439,7 @@ if steck:
         fuss = steck['whole'] ^ ext(steck['part'].buffer(-c - 0.15, join_style='mitre'), -T, -T + 0.5)   # Fase gegen den Elefantenfuß
         p = oben + fuss; b = p.bounding_box()
         plugs.append(p.translate([-b[0] + i * (steck['mm'][1] + 8), -b[1], T]))
-    pl = union_all(plugs); stl(f'{A.out}/steckhaus_6x_1zu{MASS}{HSUF}.stl', pl); b = pl.bounding_box()
+    pl = repariere(union_all(plugs))[0]; stl(f'{A.out}/steckhaus_6x_1zu{MASS}{HSUF}.stl', pl); b = pl.bounding_box()
     print(f'Steckhaus-Datei: 6 Stück, Spiel {SPIEL} mm, Datei {b[3] - b[0]:.1f} × {b[4] - b[1]:.1f} × {b[5] - b[2]:.2f} mm, davon Zapfen {T} mm')
 
 # ---------------------------------------------------------------- Verbinder (Schwalbenschwanz) auf der Unterseite
@@ -440,17 +509,20 @@ for iy in range(NY - 1, -1, -1):
             lab = affinity.scale(lab, -1, 1, origin=(0, 0))    # von unten gelesen richtig herum, Norden bleibt oben
             part = part - ext(affinity.translate(lab, x0 + tw / 2 + 4, y0 + th / 2 - 4.5), -T - 1, -T + raster(0.4, 0.2))
         part, nteile, splitter = sauber(part.translate([-x0, -y0, T]))   # auf das Bett: Ecke im Ursprung, Unterseite z=0
+        part, kneif, kfalsch = repariere(part)
         path = f'{A.out}/{name}_1zu{MASS}{HSUF}.stl'; n = stl(path, part); b = part.bounding_box()
         hat = bool(steck) and box(x0, y0, x0 + tw, y0 + th).contains(steck['part'].centroid)
         info.append(dict(datei=os.path.basename(path), dreiecke=n, mm=[round(b[3] - b[0], 1), round(b[4] - b[1], 1), round(b[5] - b[2], 2)],
                          volumen_cm3=round(part.volume() / 1000, 1), geschlossen=part.status() == m3.Error.NoError, teile=nteile,
-                         splitter_entfernt=splitter, steckloch=hat, schmal_mm3=schmal(part, T)[0]))
+                         splitter_entfernt=splitter, steckloch=hat, schmal_mm3=schmal(part, T)[0],
+                         netz_repariert=kneif, kanten_falsch=kfalsch))
         print(info[-1])
 if steck:                                                    # Probestück 50 × 50 mm um das Steckhaus: Passung, Farbe und Höhen vorab prüfen
     c = steck['part'].centroid; P = 25
     probe = sauber((model ^ m3.Manifold.cube([2 * P, 2 * P, 500]).translate([c.x - P, c.y - P, -T])).translate([-(c.x - P), -(c.y - P), T]))[0]
+    probe, pk, pf = repariere(probe)
     stl(f'{A.out}/probe_steckhaus_1zu{MASS}{HSUF}.stl', probe); b = probe.bounding_box()
-    print(f'Probestück: {b[3] - b[0]:.0f} × {b[4] - b[1]:.0f} × {b[5] - b[2]:.1f} mm, geschlossen {probe.status() == m3.Error.NoError}')
+    print(f'Probestück: {b[3] - b[0]:.0f} × {b[4] - b[1]:.0f} × {b[5] - b[2]:.1f} mm, geschlossen {probe.status() == m3.Error.NoError}, Netz repariert {pk}, Kanten falsch {pf}')
 json.dump(dict(massstab=MASS, mm_je_m=S, ueberhoehung=A.hoehe, schicht_mm=LH, luecken=luecken, baukoerper=len(I9), platte_mm=T, rille_mm=RI, titel_mm=TH, gebaeude=len(solids), weggelassen_zu_klein=n_klein,
                steckhaus=None if not steck else dict(id=A.steck, teil=A.steck_teil, mm=steck['mm'], m=steck['m'], mitte_m=steck['mitte_m'], spiel_mm=SPIEL),
                titel=titel_info, grenze=grenze_info, bereinigt=bereinigt, verbinder=len(taschen), kacheln=info), open(f'{A.out}/info.json', 'w'), indent=1, ensure_ascii=False)
