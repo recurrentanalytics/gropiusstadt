@@ -24,6 +24,7 @@ from shapely import affinity
 from shapely.geometry import LineString, MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
 from shapely.ops import linemerge, substring, unary_union
+from shapely.strtree import STRtree
 import manifold3d as m3
 
 ROOT = __file__.rsplit('/pipeline/', 1)[0]
@@ -43,6 +44,7 @@ ap.add_argument('--min-mm', type=float, default=0.45, help='kleinste druckbare B
 ap.add_argument('--steck', type=int, default=-1, help='id des Gebäudes in buildings.geojson, das steckbar wird')
 ap.add_argument('--steck-teil', default='1/1', help='k/n: k-ter von n gleichen Abschnitten, vom Südende gezählt')
 ap.add_argument('--grenze', default='', help='Name eines Ortsteils, dessen Grenze als gestrichelte Rille erscheint, z. B. Gropiusstadt')
+ap.add_argument('--luecke', type=float, default=0.4, help='Lücken zwischen getrennten Häusern, die schmaler sind, werden auf dieses Maß aufgeweitet (mm); 0 = aus')
 ap.add_argument('--roh', action='store_true', help='nichts bereinigen: auch Teile unter Düsenbreite bleiben im Modell')
 ap.add_argument('--ohne-titel', action='store_true')
 ap.add_argument('--ohne-verbinder', action='store_true')
@@ -92,8 +94,9 @@ def stl(path, man):
 
 # Schrift: Jost (SIL OFL, app/fonts), Schnitt 600, wie die Überschriften der Seite
 _font = {}
-def text(s, cap, x=0, y=0, anchor='l', weight=600):
-    """Text als shapely-Fläche in mm, Versalhöhe cap, Grundlinie bei y, Anker links/mittig/rechts bei x."""
+def text(s, cap, x=0, y=0, anchor='l', weight=600, sperr=0.0):
+    """Text als shapely-Fläche in mm, Versalhöhe cap, Grundlinie bei y, Anker links/mittig/rechts bei x.
+    sperr: zusätzlicher Abstand je Zeichen in mm (kleine Schrift: Buchstaben, die enger als eine Düsenbreite stehen, verschmelzen)."""
     from matplotlib.textpath import TextPath
     from matplotlib.font_manager import FontProperties
     if weight not in _font:
@@ -101,15 +104,26 @@ def text(s, cap, x=0, y=0, anchor='l', weight=600):
         from fontTools.varLib.instancer import instantiateVariableFont
         f = TTFont(f'{ROOT}/app/fonts/jost-latin.woff2'); f.flavor = None
         instantiateVariableFont(f, {'wght': weight}, inplace=True)
-        p = os.path.join(tempfile.mkdtemp(), f'jost{weight}.ttf'); f.save(p); _font[weight] = FontProperties(fname=p)
-    prop = _font[weight]
+        p = os.path.join(tempfile.mkdtemp(), f'jost{weight}.ttf'); f.save(p)
+        hm = f['hmtx']; cm = f.getBestCmap(); upm = f['head'].unitsPerEm
+        _font[weight] = (FontProperties(fname=p), lambda c: hm[cm[ord(c)]][0] * 10 / upm)
+    prop, vorschub = _font[weight]
     def poly(t):
         # Umrisse können sich überlappen (variable Schrift). Außenkonturen und Löcher haben entgegengesetzten Umlaufsinn:
         # alle Außenkonturen vereinigen, alle Löcher abziehen.
         rs = [Polygon(r) for r in TextPath((0, 0), t, size=10, prop=prop).to_polygons(closed_only=True) if len(r) >= 4]
         ccw = [r.exterior.is_ccw for r in rs]; aussen = ccw[max(range(len(rs)), key=lambda i: rs[i].area)]
         return unary_union([r.buffer(0) for r, c in zip(rs, ccw) if c == aussen]).difference(unary_union([r.buffer(0) for r, c in zip(rs, ccw) if c != aussen]))
-    k = cap / poly('H').bounds[3]; g = affinity.scale(poly(s), k, k, origin=(0, 0)); b = g.bounds
+    k = cap / poly('H').bounds[3]
+    if sperr:                                                # Zeichen einzeln setzen (ohne Unterschneidung), mit Sperrung
+        gs = []; xx = 0.0
+        for c in s:
+            if not c.isspace(): gs.append(affinity.translate(affinity.scale(poly(c), k, k, origin=(0, 0)), xx, 0))
+            xx += vorschub(c) * k + sperr
+        g = unary_union(gs)
+    else:
+        g = affinity.scale(poly(s), k, k, origin=(0, 0))
+    b = g.bounds
     dx = {'l': -b[0], 'm': -(b[0] + b[2]) / 2, 'r': -b[2]}[anchor]
     return affinity.translate(g, x + dx, y)
 
@@ -194,9 +208,9 @@ NZ = 0.36
 def offen(c, r):                                             # Öffnung mit spitzen Ecken: rechte Winkel bleiben exakt erhalten
     return c.offset(-r, m3.JoinType.Miter, 2.0).offset(r, m3.JoinType.Miter, 2.0)
 kachel_cs = [m3.CrossSection.square([tw, th]).translate([ix * tw, iy * th]) for ix in range(NX) for iy in range(NY)]
-bereinigt = None
-if not A.roh:
-    t0 = time.time(); v0 = city.volume(); gaenge = []
+def bereinige(city, nur=None):
+    """nur: CrossSection; dann wird nur dort bereinigt (nach dem Aufweiten der Lücken, sonst nagt jeder Gang weiter an den Dächern)."""
+    gaenge = []
     for gang in range(2):                                    # zweiter Gang für Reste; mehr Gänge nagen nur noch an den Ansätzen
         ztop = city.bounding_box()[5] + 1; weg = []; k = 0
         while (k + 0.5) * LH < ztop:
@@ -205,6 +219,7 @@ if not A.roh:
                 c = sl ^ q
                 if c.is_empty(): continue
                 d = offen(c - offen(c, NZ / 2), 0.01)        # ohne Rechenrauschen entlang der Kanten
+                if nur is not None: d = d ^ nur
                 if d.area() > 1e-4:
                     # 0,03 mm größer ausschneiden: sonst bleiben an den Rändern hauchdünne Häute und Spitzen stehen
                     weg.append(d.offset(0.03, m3.JoinType.Miter, 2.0).extrude(ztop - k * LH).translate([0, 0, k * LH]))
@@ -212,8 +227,67 @@ if not A.roh:
         if not weg: break
         v1 = city.volume(); city = city - union_all(weg); gaenge.append(round(v1 - city.volume(), 1))
         if gaenge[-1] < 0.5: break
-    bereinigt = dict(grenze_mm=NZ, gaenge_mm3=gaenge, volumen_mm3=round(v0 - city.volume(), 1), anteil=round(1 - city.volume() / v0, 5))
-    print(f'Bereinigt: {bereinigt}, {time.time() - t0:.0f} s')
+    return city, gaenge
+
+# ---------------------------------------------------------------- Enge Lücken zwischen Häusern aufweiten
+# Spalten unter etwa 0,3 mm hält eine 0,4-mm-Düse nicht offen: Nachbarhäuser (meist Garage oder Schuppen neben einem Haus)
+# würden im Druck zu einem Block verschmelzen. Wo zwei getrennte Baukörper enger als --luecke stehen, weicht die Wand des
+# größeren senkrecht zurück, bis die Lücke dieses Maß hat. Der kleinere bleibt, wie er ist: Er hätte am wenigsten abzugeben.
+# Kein Baukörper verliert dabei mehr als die Hälfte seiner Fläche; wo das nicht reicht, bleibt die Lücke, wie sie ist.
+# Die Grundrisse sind an diesen Stellen nicht mehr maßstäblich. Häuser, die Wand an Wand stehen, bleiben ein Körper.
+def inseln(man, z=0.01):
+    """Getrennte Baukörper im Schnitt knapp über der Platte, als shapely-Polygone in mm."""
+    out = []
+    for c in man.slice(z).decompose():
+        rs = [np.asarray(r) for r in c.to_polygons()]
+        fl = [0.5 * float(np.sum(r[:, 0] * np.roll(r[:, 1], -1) - np.roll(r[:, 0], -1) * r[:, 1])) for r in rs]
+        p = unary_union([Polygon(r) for r, a in zip(rs, fl) if a > 0]).difference(unary_union([Polygon(r) for r, a in zip(rs, fl) if a < 0])).buffer(0)
+        out += [q for q in (p.geoms if hasattr(p, 'geoms') else [p]) if q.area > 1e-4]
+    return out
+def nahe_paare(I, d):
+    a, b = STRtree(I).query(I, predicate='dwithin', distance=d)
+    return [(int(i), int(j)) for i, j in zip(a, b) if i < j]
+MAXV = 0.5
+def weite(city, GL0):
+    I0 = inseln(city); nb = {}
+    for i, j in nahe_paare(I0, GL0 - 0.005): nb.setdefault(i, []).append(j); nb.setdefault(j, []).append(i)
+    rang = {i: r for r, i in enumerate(sorted(nb, key=lambda i: (I0[i].area, i)))}       # klein zuerst
+    neu = {}; weg = []; anteil = []; eng = 0
+    for i in sorted(nb, key=rang.get):
+        kl = [I0[i].intersection(neu.get(j, I0[j]).buffer(GL0, join_style=2, mitre_limit=2.0)) for j in nb[i] if rang[j] < rang[i]]
+        kl = sorted([k for k in kl if k.area > 1e-6], key=lambda k: k.area)
+        # Kein Haus gibt mehr als MAXV seiner Fläche ab. Was darüber ginge (dicht gereihte Garagen und Schuppen), bleibt eng.
+        while kl and unary_union(kl).area > MAXV * I0[i].area: kl.pop(); eng += 1
+        if not kl: continue
+        w = unary_union(kl); neu[i] = I0[i].difference(w)
+        weg.append(w); anteil.append((round(w.area / I0[i].area, 3), round(I0[i].area, 3)))
+    if not weg: return city, None, None
+    WG = unary_union(weg).buffer(0.002, join_style=2, mitre_limit=2.0)
+    v0 = city.volume(); city = city - ext(WG, -1, city.bounding_box()[5] + 1)
+    an = np.array([a for a, _ in anteil])
+    return city, WG, dict(paare=sum(len(v) for v in nb.values()) // 2, paare_bleiben_eng=eng, haeuser_zurueckgesetzt=len(anteil), flaeche_mm2=round(WG.area, 2),
+                      volumen_mm3=round(v0 - city.volume(), 1), flaechenverlust_median=round(float(np.median(an)), 3),
+                      flaechenverlust_max=round(float(an.max()), 3), ueber_30_prozent=int((an > 0.3).sum()),
+                      groesste_verluste=sorted(anteil, reverse=True)[:12])
+
+bereinigt = None; luecken = None
+if not A.roh:
+    t0 = time.time(); v0 = city.volume(); city, gaenge = bereinige(city)
+    print(f'Bereinigt: {gaenge} mm³, {time.time() - t0:.0f} s')
+    I9 = inseln(city); vor = {g: len(nahe_paare(I9, g)) for g in (0.2, 0.3, 0.38)}
+    print(f'Baukörper: {len(I9)}; Paare enger als 0,2 / 0,3 / 0,38 mm: {vor}')
+    if A.luecke > 0:
+        luecken = dict(ziel_mm=A.luecke, baukoerper_vorher=len(I9), paare_enger_vorher=vor, runden=[])
+        for runde in range(4):                               # Bereinigen kann schmale Hälse kappen und so neue enge Paare schaffen
+            city, wg, st = weite(city, A.luecke)
+            if st is None: break
+            city, g2 = bereinige(city, cs(wg.buffer(0.6))); st['danach_bereinigt_mm3'] = g2; gaenge += g2; luecken['runden'].append(st)
+            print(f'Lücken, Runde {runde + 1}: {st}, {time.time() - t0:.0f} s')
+        I9 = inseln(city); luecken.update(baukoerper_nachher=len(I9), paare_enger_nachher={g: len(nahe_paare(I9, g)) for g in (0.2, 0.3, 0.38)})
+        print(f'Baukörper danach: {len(I9)}; Paare enger: {luecken["paare_enger_nachher"]}')
+    bereinigt = dict(grenze_mm=NZ, gaenge_mm3=gaenge, volumen_mm3=round(sum(gaenge), 1), anteil=round(sum(gaenge) / v0, 5))   # ohne das Aufweiten
+else:
+    I9 = inseln(city)
 
 # ---------------------------------------------------------------- Grundplatte: Straßen, Brandenburg, Titel
 feld = box(0, 0, FW, FH)
@@ -262,9 +336,11 @@ if not A.ohne_titel and bb.area > 5e4:
     if A.hoehe != 1:                                           # Überhöhung steht auf dem Modell, sie ist nicht maßstäblich
         zeile += f' · Höhen {A.hoehe:g}-fach'.replace('.', ',')
     cap2 = 4.6 * k
-    b2 = text(zeile, cap2, ax, y2, 'l', 700).bounds
-    if b2[2] - b2[0] > bl: cap2 *= bl / (b2[2] - b2[0])          # nicht breiter als die Maßstabsleiste
-    teile.append(text(zeile, cap2, ax, y2, 'l', 700))
+    SP2, SP3 = 0.15, 0.3                                       # Sperrung der kleinen Zeilen: Buchstabenabstände unter 0,2 mm verschmelzen im Druck
+    for _ in range(3):                                         # nicht breiter als die Maßstabsleiste (mit Sperrung nicht linear)
+        b2 = text(zeile, cap2, ax, y2, 'l', 700, SP2).bounds
+        if b2[2] - b2[0] > bl: cap2 *= bl / (b2[2] - b2[0]) * 0.999
+    teile.append(text(zeile, cap2, ax, y2, 'l', 700, SP2))
     teile.append(text('GROPIUSSTADT', 9.2 * k, ax, y2 + 8.5 * k))
     nx_, ny_ = ax + bl + 8 * k, ay                             # Nordpfeil rechts neben der Leiste
     teile.append(Polygon([(nx_, ny_), (nx_ + 3 * k, ny_ + 11 * k), (nx_ + 6 * k, ny_), (nx_ + 3 * k, ny_ + 2.8 * k)]))
@@ -273,7 +349,7 @@ if not A.ohne_titel and bb.area > 5e4:
     if A.grenze:                                               # Legende über dem Titel: drei Striche wie in der Karte, dann das Wort
         ly = y2 + 8.5 * k + 9.2 * k + 3.4 * k; cap3 = 3.4 * k
         leg_striche = [box(ax + i * (GD + GL), ly + cap3 / 2 - GW / 2, ax + i * (GD + GL) + GD, ly + cap3 / 2 + GW / 2) for i in range(3)]
-        teile.append(text('Ortsteilgrenze', cap3, ax + 3 * (GD + GL) + 1.0 * k, ly, 'l', 700))
+        teile.append(text('Ortsteilgrenze', cap3, ax + 3 * (GD + GL) + 1.0 * k, ly, 'l', 700, SP3))
     titel = unary_union(teile)
     drin = titel.intersection(frei).area / titel.area
     titel_info = dict(kachel=f'{"ABCDEFGH"[best[0]]}{NY - best[1]}', anteil_in_brandenburg=round(drin, 4), mm=[round(v, 1) for v in titel.bounds])
@@ -375,6 +451,6 @@ if steck:                                                    # Probestück 50 ×
     probe = sauber((model ^ m3.Manifold.cube([2 * P, 2 * P, 500]).translate([c.x - P, c.y - P, -T])).translate([-(c.x - P), -(c.y - P), T]))[0]
     stl(f'{A.out}/probe_steckhaus_1zu{MASS}{HSUF}.stl', probe); b = probe.bounding_box()
     print(f'Probestück: {b[3] - b[0]:.0f} × {b[4] - b[1]:.0f} × {b[5] - b[2]:.1f} mm, geschlossen {probe.status() == m3.Error.NoError}')
-json.dump(dict(massstab=MASS, mm_je_m=S, ueberhoehung=A.hoehe, schicht_mm=LH, platte_mm=T, rille_mm=RI, titel_mm=TH, gebaeude=len(solids), weggelassen_zu_klein=n_klein,
+json.dump(dict(massstab=MASS, mm_je_m=S, ueberhoehung=A.hoehe, schicht_mm=LH, luecken=luecken, baukoerper=len(I9), platte_mm=T, rille_mm=RI, titel_mm=TH, gebaeude=len(solids), weggelassen_zu_klein=n_klein,
                steckhaus=None if not steck else dict(id=A.steck, teil=A.steck_teil, mm=steck['mm'], m=steck['m'], mitte_m=steck['mitte_m'], spiel_mm=SPIEL),
                titel=titel_info, grenze=grenze_info, bereinigt=bereinigt, verbinder=len(taschen), kacheln=info), open(f'{A.out}/info.json', 'w'), indent=1, ensure_ascii=False)
