@@ -23,7 +23,7 @@ from pyproj import Transformer
 from shapely import affinity
 from shapely.geometry import LineString, MultiPolygon, Polygon, box
 from shapely.geometry.polygon import orient
-from shapely.ops import unary_union
+from shapely.ops import linemerge, substring, unary_union
 import manifold3d as m3
 
 ROOT = __file__.rsplit('/pipeline/', 1)[0]
@@ -42,6 +42,7 @@ ap.add_argument('--schicht', type=float, default=0.16, help='Schichthöhe beim D
 ap.add_argument('--min-mm', type=float, default=0.45, help='kleinste druckbare Breite in mm (Düse 0,4)')
 ap.add_argument('--steck', type=int, default=-1, help='id des Gebäudes in buildings.geojson, das steckbar wird')
 ap.add_argument('--steck-teil', default='1/1', help='k/n: k-ter von n gleichen Abschnitten, vom Südende gezählt')
+ap.add_argument('--grenze', default='', help='Name eines Ortsteils, dessen Grenze als gestrichelte Rille erscheint, z. B. Gropiusstadt')
 ap.add_argument('--ohne-titel', action='store_true')
 ap.add_argument('--ohne-verbinder', action='store_true')
 A = ap.parse_args()
@@ -197,6 +198,7 @@ print(f'Straßen: {len(polys)} Abschnitte · Brandenburg {bb.area / 1e4:.1f} ha'
 plate = m3.Manifold.cube([W, H, T]).translate([0, 0, -T]) - ext(mm(unary_union([roads, bb])), -RI, 1)
 model = plate + city
 
+GW, GD, GL, GT = 0.9, 3.2, 1.6, raster(1.12)                 # Grenzrille: Breite, Strichlänge, Lücke, Tiefe unter dem Gelände (mm)
 titel_info = None
 if not A.ohne_titel and bb.area > 5e4:
     # Titel in die Kachel, in der der größte Teil Brandenburgs liegt; alles in mm
@@ -222,12 +224,20 @@ if not A.ohne_titel and bb.area > 5e4:
     nx_, ny_ = ax + bl + 8 * k, ay                             # Nordpfeil rechts neben der Leiste
     teile.append(Polygon([(nx_, ny_), (nx_ + 3 * k, ny_ + 11 * k), (nx_ + 6 * k, ny_), (nx_ + 3 * k, ny_ + 2.8 * k)]))
     teile.append(text('N', 4.2 * k, nx_ + 3 * k, ny_ + 12.6 * k, 'm', 700))
+    leg_striche = []
+    if A.grenze:                                               # Legende über dem Titel: drei Striche wie in der Karte, dann das Wort
+        ly = y2 + 8.5 * k + 9.2 * k + 3.4 * k; cap3 = 3.4 * k
+        leg_striche = [box(ax + i * (GD + GL), ly + cap3 / 2 - GW / 2, ax + i * (GD + GL) + GD, ly + cap3 / 2 + GW / 2) for i in range(3)]
+        teile.append(text('Ortsteilgrenze', cap3, ax + 3 * (GD + GL) + 1.0 * k, ly, 'l', 700))
     titel = unary_union(teile)
     drin = titel.intersection(frei).area / titel.area
     titel_info = dict(kachel=f'{"ABCDEFGH"[best[0]]}{NY - best[1]}', anteil_in_brandenburg=round(drin, 4), mm=[round(v, 1) for v in titel.bounds])
     print('Titel:', titel_info)
     assert drin > 0.999, f'Titel ragt aus der Brandenburg-Fläche: {drin:.3f}'
     model = model + ext(titel, -RI - 0.2, TH)                 # erhaben über dem Gelände, Senke liegt um die Rillentiefe tiefer
+    if leg_striche:
+        assert unary_union(leg_striche).within(frei), 'Legende ragt aus der Brandenburg-Fläche'
+        model = model - ext(unary_union(leg_striche), -GT, 1)
 
 # ---------------------------------------------------------------- Steckloch und Steckteile
 SPIEL = [0.06, 0.10, 0.14, 0.18, 0.22, 0.26]                 # Spiel je Seite in mm, von links (stramm) nach rechts (locker)
@@ -260,6 +270,40 @@ if not A.ohne_verbinder and NX * NY > 1:
     stl(f'{A.out}/verbinder_{nk}x.stl', union_all([key.translate([9 + (i % cols) * 18.5, 6 + (i // cols) * 11, 0]) for i in range(nk)]))
     print(f'Verbinder: {len(taschen)} Taschen, Datei mit {nk} Stück (4 Reserve), je 16 × 9 × {KD:.2f} mm, Taschen {TT:.2f} mm tief')
 
+# ---------------------------------------------------------------- Ortsteilgrenze als gestrichelte Rille
+grenze_info = None
+if A.grenze:
+    ot = [f for f in OT if f['properties']['nam'] == A.grenze]
+    assert ot, f'Ortsteil {A.grenze} nicht in alkis_ortsteile.json: ' + ', '.join(f['properties']['nam'] for f in OT)
+    rand = mm(affinity.translate(geom(ot[0]['geometry']), -X0, -Y0).buffer(0).boundary.intersection(feld).simplify(0.5))
+    rand = linemerge(rand) if rand.geom_type == 'MultiLineString' else rand
+    striche = []
+    for ls in getattr(rand, 'geoms', [rand]):
+        n = max(1, round(ls.length / (GD + GL))); schritt = ls.length / n      # Striche gleichmäßig, ohne Reststück
+        striche += [substring(ls, i * schritt, i * schritt + schritt * GD / (GD + GL)) for i in range(n)]
+    # Über Verbinder-Taschen sind die Striche nur so tief wie eine Straßenrille, sonst bliebe zu wenig Material.
+    # Am Steckloch fallen sie weg.
+    ueber_tasche = unary_union([g.buffer(1.0) for g in taschen]) if taschen else None
+    am_loch = steck['part'].buffer(0.8) if steck else None
+    fl = [d.buffer(GW / 2, cap_style='flat') for d in striche]
+    weg = [g for g in fl if am_loch is not None and g.intersects(am_loch)]
+    fl = [g for g in fl if g not in weg]
+    flach = [g for g in fl if ueber_tasche is not None and g.intersects(ueber_tasche)]
+    tief = [g for g in fl if g not in flach]
+    schnitt = ext(unary_union(tief), -GT, 1)
+    if flach: schnitt = schnitt + ext(unary_union(flach), -RI, 1)
+    # Läuft die Grenze dicht neben einer Straßenrille, bliebe ein Steg unter 0,5 mm stehen, der nicht sauber druckt.
+    # Solche Stege werden auf Straßentiefe abgesenkt.
+    u = unary_union(fl + [mm(roads), mm(bb)])
+    steg = u.buffer(0.25, join_style='mitre').buffer(-0.25, join_style='mitre').difference(u).intersection(unary_union(fl).buffer(0.6)).buffer(0)
+    steg = [g for g in getattr(steg, 'geoms', [steg]) if g.geom_type == 'Polygon' and g.area > 0.02]
+    if steg: schnitt = schnitt + ext(unary_union(steg), -RI, 1)
+    model = model - (schnitt - city)                           # Häuser bleiben stehen, die Rille läuft nur im Gelände
+    alle = unary_union(fl); rm = mm(roads)
+    grenze_info = dict(ortsteil=A.grenze, laenge_m=round(rand.length / S), striche=len(fl), davon_flach_ueber_taschen=len(flach), ausgelassen_am_steckloch=len(weg),
+                       breite_mm=GW, tiefe_mm=GT, tiefe_flach_mm=RI, stege_abgesenkt=len(steg), stege_mm2=round(sum(g.area for g in steg), 1), anteil_in_strassen=round(alle.intersection(rm).area / alle.area, 2))
+    print('Ortsteilgrenze:', grenze_info)
+
 # ---------------------------------------------------------------- Kacheln schneiden, beschriften, schreiben
 info = []
 for iy in range(NY - 1, -1, -1):
@@ -288,4 +332,4 @@ if steck:                                                    # Probestück 50 ×
     print(f'Probestück: {b[3] - b[0]:.0f} × {b[4] - b[1]:.0f} × {b[5] - b[2]:.1f} mm, geschlossen {probe.status() == m3.Error.NoError}')
 json.dump(dict(massstab=MASS, mm_je_m=S, ueberhoehung=A.hoehe, schicht_mm=LH, platte_mm=T, rille_mm=RI, titel_mm=TH, gebaeude=len(solids), weggelassen_zu_klein=n_klein,
                steckhaus=None if not steck else dict(id=A.steck, teil=A.steck_teil, mm=steck['mm'], m=steck['m'], mitte_m=steck['mitte_m'], spiel_mm=SPIEL),
-               titel=titel_info, verbinder=len(taschen), kacheln=info), open(f'{A.out}/info.json', 'w'), indent=1, ensure_ascii=False)
+               titel=titel_info, grenze=grenze_info, verbinder=len(taschen), kacheln=info), open(f'{A.out}/info.json', 'w'), indent=1, ensure_ascii=False)
