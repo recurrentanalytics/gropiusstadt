@@ -37,7 +37,8 @@ ap.add_argument('--breite', type=float, default=176, help='Breite einer Kachel i
 ap.add_argument('--massstab', type=float, default=0, help='Maßstabszahl, z. B. 5600; ersetzt --breite')
 ap.add_argument('--hoehe', type=float, default=1.0, help='Überhöhung der Gebäude, 1.0 = maßstäblich')
 ap.add_argument('--platte', type=float, default=2.6, help='Dicke der Grundplatte in mm')
-ap.add_argument('--rille', type=float, default=0.4, help='Tiefe der Straßenrille in mm')
+ap.add_argument('--rille', type=float, default=0.48, help='Tiefe der Straßenrille in mm')
+ap.add_argument('--schicht', type=float, default=0.16, help='Schichthöhe beim Druck in mm; Platte, Rille, Titel und Taschen werden darauf gerastet (erste Schicht 0,2)')
 ap.add_argument('--min-mm', type=float, default=0.45, help='kleinste druckbare Breite in mm (Düse 0,4)')
 ap.add_argument('--steck', type=int, default=-1, help='id des Gebäudes in buildings.geojson, das steckbar wird')
 ap.add_argument('--steck-teil', default='1/1', help='k/n: k-ter von n gleichen Abschnitten, vom Südende gezählt')
@@ -46,7 +47,11 @@ ap.add_argument('--ohne-verbinder', action='store_true')
 A = ap.parse_args()
 NX, NY = map(int, A.kacheln.lower().split('x'))
 S = 1000 / A.massstab if A.massstab else A.breite * NX / FW  # mm je Meter
-MASS = round(1000 / S); T = A.platte; RI = A.rille
+LH = A.schicht
+def raster(v, sockel=0.0):                                    # v auf sockel + n * Schichthöhe runden, mindestens eine Schicht
+    return round(sockel + max(1, round((v - sockel) / LH)) * LH, 4)
+# Alle waagerechten Flächen liegen auf Schichtgrenzen (erste Schicht 0,2 mm), sonst rundet der Slicer sie zufällig auf oder ab.
+MASS = round(1000 / S); T = raster(A.platte, 0.2); RI = raster(A.rille); TH = raster(0.48)   # TH: Titel über dem Gelände
 HSUF = '' if A.hoehe == 1 else f'_hoehe{A.hoehe:g}x'.replace('.', ',')   # Überhöhung steht im Dateinamen
 W, H = FW * S, FH * S; tw, th = W / NX, H / NY
 assert tw <= 180 and th <= 180, f'Kachel {tw:.1f} × {th:.1f} mm passt nicht auf 180 × 180'
@@ -222,7 +227,7 @@ if not A.ohne_titel and bb.area > 5e4:
     titel_info = dict(kachel=f'{"ABCDEFGH"[best[0]]}{NY - best[1]}', anteil_in_brandenburg=round(drin, 4), mm=[round(v, 1) for v in titel.bounds])
     print('Titel:', titel_info)
     assert drin > 0.999, f'Titel ragt aus der Brandenburg-Fläche: {drin:.3f}'
-    model = model + ext(titel, -RI - 0.2, 0.4)                # 0,8 mm über dem Boden der Senke, 0,4 über dem Gelände
+    model = model + ext(titel, -RI - 0.2, TH)                 # erhaben über dem Gelände, Senke liegt um die Rillentiefe tiefer
 
 # ---------------------------------------------------------------- Steckloch und Steckteile
 SPIEL = [0.06, 0.10, 0.14, 0.18, 0.22, 0.26]                 # Spiel je Seite in mm, von links (stramm) nach rechts (locker)
@@ -241,7 +246,7 @@ if steck:
 def fliege(cx, cy, quer):
     g = Polygon([(-8, -4.5), (-8, 4.5), (0, 2.5), (8, 4.5), (8, -4.5), (0, -2.5)])
     return affinity.translate(affinity.rotate(g, 0 if quer else 90, origin=(0, 0)), cx, cy)
-taschen = []; TT = 1.4                                         # Taschentiefe von unten
+taschen = []; TT = raster(1.4, 0.2); KD = round(TT - 0.2 - ((TT - 0.2) % LH if LH else 0), 4) or TT - 0.2   # Taschentiefe von unten, Dicke der Verbinder
 if not A.ohne_verbinder and NX * NY > 1:
     for ix in range(1, NX):
         for iy in range(NY):
@@ -250,10 +255,10 @@ if not A.ohne_verbinder and NX * NY > 1:
         for ix in range(NX):
             for fr in (0.25, 0.75): taschen.append(fliege((ix + fr) * tw, iy * th, False))
     model = model - ext(unary_union([g.buffer(0.15, join_style='mitre') for g in taschen]), -T - 1, -T + TT)
-    key = ext(fliege(0, 0, True).buffer(-0.05, join_style='mitre'), 0, TT - 0.2)
+    key = ext(fliege(0, 0, True).buffer(-0.05, join_style='mitre'), 0, KD)
     nk = len(taschen) + 4; cols = 9
     stl(f'{A.out}/verbinder_{nk}x.stl', union_all([key.translate([9 + (i % cols) * 18.5, 6 + (i // cols) * 11, 0]) for i in range(nk)]))
-    print(f'Verbinder: {len(taschen)} Taschen, Datei mit {nk} Stück (4 Reserve), je 16 × 9 × {TT - 0.2:.1f} mm')
+    print(f'Verbinder: {len(taschen)} Taschen, Datei mit {nk} Stück (4 Reserve), je 16 × 9 × {KD:.2f} mm, Taschen {TT:.2f} mm tief')
 
 # ---------------------------------------------------------------- Kacheln schneiden, beschriften, schreiben
 info = []
@@ -268,7 +273,7 @@ for iy in range(NY - 1, -1, -1):
         if NX * NY > 1:                                        # Name und Nordpfeil auf der Unterseite, gespiegelt
             lab = unary_union([text(name[-2:], 9, 0, 0, 'm'), Polygon([(16, 0), (18.5, 9), (21, 0), (18.5, 2.2)]), text('N', 3.2, 18.5, 10.2, 'm')])
             lab = affinity.scale(lab, -1, 1, origin=(0, 0))    # von unten gelesen richtig herum, Norden bleibt oben
-            part = part - ext(affinity.translate(lab, x0 + tw / 2 + 4, y0 + th / 2 - 4.5), -T - 1, -T + 0.4)
+            part = part - ext(affinity.translate(lab, x0 + tw / 2 + 4, y0 + th / 2 - 4.5), -T - 1, -T + raster(0.4, 0.2))
         part, nteile, splitter = sauber(part.translate([-x0, -y0, T]))   # auf das Bett: Ecke im Ursprung, Unterseite z=0
         path = f'{A.out}/{name}_1zu{MASS}{HSUF}.stl'; n = stl(path, part); b = part.bounding_box()
         hat = bool(steck) and box(x0, y0, x0 + tw, y0 + th).contains(steck['part'].centroid)
@@ -276,6 +281,11 @@ for iy in range(NY - 1, -1, -1):
                          volumen_cm3=round(part.volume() / 1000, 1), geschlossen=part.status() == m3.Error.NoError, teile=nteile,
                          splitter_entfernt=splitter, steckloch=hat))
         print(info[-1])
-json.dump(dict(massstab=MASS, mm_je_m=S, ueberhoehung=A.hoehe, platte_mm=T, rille_mm=RI, gebaeude=len(solids), weggelassen_zu_klein=n_klein,
+if steck:                                                    # Probestück 50 × 50 mm um das Steckhaus: Passung, Farbe und Höhen vorab prüfen
+    c = steck['part'].centroid; P = 25
+    probe = sauber((model ^ m3.Manifold.cube([2 * P, 2 * P, 500]).translate([c.x - P, c.y - P, -T])).translate([-(c.x - P), -(c.y - P), T]))[0]
+    stl(f'{A.out}/probe_steckhaus_1zu{MASS}{HSUF}.stl', probe); b = probe.bounding_box()
+    print(f'Probestück: {b[3] - b[0]:.0f} × {b[4] - b[1]:.0f} × {b[5] - b[2]:.1f} mm, geschlossen {probe.status() == m3.Error.NoError}')
+json.dump(dict(massstab=MASS, mm_je_m=S, ueberhoehung=A.hoehe, schicht_mm=LH, platte_mm=T, rille_mm=RI, titel_mm=TH, gebaeude=len(solids), weggelassen_zu_klein=n_klein,
                steckhaus=None if not steck else dict(id=A.steck, teil=A.steck_teil, mm=steck['mm'], m=steck['m'], mitte_m=steck['mitte_m'], spiel_mm=SPIEL),
                titel=titel_info, verbinder=len(taschen), kacheln=info), open(f'{A.out}/info.json', 'w'), indent=1, ensure_ascii=False)
