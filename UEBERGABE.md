@@ -386,7 +386,7 @@ Ein Städtebau-Spiel auf dem Luftbild von 1959, erreichbar über den magentafarb
 
 Wunsch der Nutzenden: ein Druck der Gropiusstadt für einen Bambu Lab A1 mini (Bett 180 × 180 mm), in Weiß.
 
-- **Skript:** `pipeline/scripts/druck.py AUSGABEORDNER [--kacheln 2x2] [--breite 176] [--hoehe 1.0] [--ohne-strassen]`. Braucht numpy, shapely, pyproj, manifold3d. Läuft etwa 15 s.
+- **Skript:** `pipeline/scripts/druck.py AUSGABEORDNER [--kacheln 3x3] [--massstab 5600] [--steck 410 --steck-teil 1/3]`, weitere Schalter siehe `--help`. Braucht numpy, shapely, pyproj, manifold3d, matplotlib, fonttools, brotli. Läuft je nach Größe 15 s bis etwa eine Minute.
 - **Gebäude:** LoD2 aus `app/lod2geom.json`, heutiger Stand, mit Dachformen. Jedes Dachdreieck wird als Prisma in die Grundplatte gezogen, alles wird mit manifold3d vereinigt. Ergebnis: ein geschlossener Körper ohne Überhänge. Höhen maßstäblich; `--hoehe` überhöht und ist dann keine maßstäbliche Darstellung mehr.
 - **Koordinaten:** `lod2geom.json` liegt in lokalen Mercator-Metern um die Feldmitte (siehe `full_lod2.py`). `druck.py` rechnet zurück nach EPSG:25833 und schneidet auf das Feld 2960 × 2240 m.
 - **Straßen:** Detailnetz (`pipeline/raw/detailnetz_strassenabschnitte.json`) als 0,4 mm tiefe Rille. Die Breite ist schematisch nach Straßenklasse gesetzt (22/16/12/10/7 m), nicht gemessen, und wird auf mindestens 0,54 mm im Druck verbreitert. Fußwege und Grünanlagen fehlen.
@@ -397,3 +397,18 @@ Wunsch der Nutzenden: ein Druck der Gropiusstadt für einen Bambu Lab A1 mini (B
 - **Geprüft:** Jede Datei ist geschlossen, ein einziger Körper, passt auf das Bett; Splitter ohne Volumen werden entfernt. Sichtprüfung an gerenderten Bildern. **Nicht geprüft:** Im Slicer wurde nichts geladen und nichts gedruckt. Druckzeit und Verbrauch sind deshalb nur geschätzt.
 - Die STL-Dateien liegen nicht im Repo (zusammen etwa 30 MB); sie lassen sich mit dem Skript neu erzeugen.
 
+### Zweite Fassung: neun Platten mit Steckhaus (14. Dezember 2026)
+
+Wunsch der Nutzenden: Das Modell soll deutlich mehr hermachen, und Severingstraße 39 soll ein einzeln steckbares Haus sein, das sich in einer anderen Farbe drucken lässt.
+
+- **Aufruf:** `python3 pipeline/scripts/druck.py AUS --kacheln 3x3 --massstab 5600 --steck 410 --steck-teil 1/3`
+- **Größe:** 9 Platten je 176,2 × 133,3 mm, zusammen 529 × 400 mm, Maßstab 1:5.600. Platte 2,6 mm dick, höchstes Haus 16,1 mm über der Platte. 7.729 Gebäude; 442 unter 6 m² fallen weg.
+- **Plattennamen:** Spalten A bis C von West nach Ost, Reihen 1 bis 3 von Nord nach Süd. Name und Nordpfeil stehen vertieft auf der Unterseite.
+- **Steckhaus:** Gebäude 410 in `buildings.geojson` ist die Zeile „Severingstraße 35, 37, 39“ (56,9 m lang, drei Geschosse). Die Adressdaten sagen nicht, welcher Aufgang die 39 ist. Angenommen ist das südliche Drittel: Die Hausnummern der Straße steigen nach Süden, und die Nutzenden haben „südliches Ende“ bestätigt. Das ist eine Annahme, kein Beleg. Das Drittel ist gleichmäßig geteilt (19,0 m), nicht nach der echten Hausgrenze.
+  - Im Druck ist das Haus 3,4 × 2,2 mm groß und 1,9 mm hoch, dazu ein 2,6 mm langer Zapfen. Das Loch geht durch Platte A2, man kann das Haus von unten herausdrücken.
+  - `steckhaus_6x_1zu5600.stl` enthält sechs Stück mit steigendem Spiel je Seite: 0,06 / 0,10 / 0,14 / 0,18 / 0,22 / 0,26 mm, von links nach rechts. Welches passt, zeigt erst der Druck.
+- **Brandenburg:** Die Fläche außerhalb Berlins (27 ha im Süden, vor allem Platte B3) ist um 0,4 mm abgesenkt. Darin stehen erhaben der Titel, der Maßstab, eine Maßstabsleiste von 500 m und ein Nordpfeil (Gitternord UTM 33). Schrift: Jost aus `app/fonts`.
+- **Verbinder:** Auf der Unterseite liegen an jeder Naht zwei Taschen (zusammen 24) für Schwalbenschwanz-Verbinder, 16 × 9 × 1,2 mm. `verbinder_28x.stl` enthält 28 Stück. Die Verbinder sind freiwillig; Aufkleben auf eine Platte geht auch.
+- **Geprüft:** Alle 9 Platten sind laut manifold3d geschlossen und je ein Körper, jede Datei passt auf das Bett. Loch und Zapfen sind an den STL-Dateien nachgemessen (Loch 2,20 × 3,42 mm, Zapfen 2,08 × 3,30 mm bis 1,67 × 2,89 mm). Sichtprüfung an gerenderten Bildern: Gesamtansicht, Titel, Steckhaus, Unterseite.
+- **Bekannt:** Beim Wiedereinlesen der Platten-STL teilen sich zusammen 304 Kanten vier statt zwei Flächen. Das sind Stellen, an denen sich zwei Häuser genau an einer Kante berühren. Offene Kanten gibt es keine. Ein Slicer kann das als Hinweis melden.
+- **Nicht geprüft:** Im Slicer wurde nichts geladen und nichts gedruckt. Ob ein so kleines Steckhaus sauber druckt und hält, ist offen. Wenn nicht: `--steck-teil 1/1` macht die ganze Zeile steckbar (10,2 × 2,2 mm).
